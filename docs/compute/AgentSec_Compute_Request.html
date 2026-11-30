@@ -1,0 +1,180 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AgentSec — Compute Resource Request</title>
+<!-- Editable source. Render: see docs/compute/README.md -->
+<style>
+@page { size: Letter; margin: 0.6in 0.7in 0.65in;
+  @bottom-left { content: "AgentSec compute request · GMU CYSE 492/493 Group 39 · prepared and prices checked 30 Nov 2026"; font: 7.5pt "Segoe UI", Arial, sans-serif; color: #6b7362; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt "Segoe UI", Arial, sans-serif; color: #6b7362; } }
+* { box-sizing: border-box; }
+body { font: 9.3pt/1.4 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1f241c; margin: 0; }
+h1, h2 { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-weight: 600; color: #1b2117; }
+h1 { font-size: 19pt; margin: 0 0 2pt; letter-spacing: -.2pt; }
+h2 { font-size: 12pt; margin: 11pt 0 4pt; padding-bottom: 2pt; border-bottom: .6pt solid #9aa38c; }
+p { margin: 0 0 5pt; }
+.meta { color: #545c4c; font-size: 8.8pt; margin-bottom: 8pt; }
+.status { border: .8pt solid #a8894a; background: #f7f1e0; padding: 5pt 8pt; font-size: 9pt; margin: 6pt 0 2pt; }
+table { width: 100%; border-collapse: collapse; margin: 4pt 0 6pt; font-size: 8.7pt; }
+tr { break-inside: avoid; } h2 { break-after: avoid; }
+th, td { text-align: left; vertical-align: top; padding: 3.2pt 5pt; border-bottom: .5pt solid #cfd3c6; }
+thead th { border-bottom: .9pt solid #2f362a; font-weight: 600; background: #f1f1ea; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.total td { border-top: .9pt solid #2f362a; font-weight: 600; }
+tr.primary td { background: #eef2e6; }
+.note { font-size: 8.3pt; color: #4d5545; }
+ul { margin: 2pt 0 5pt 14pt; padding: 0; } li { margin: 0 0 2pt; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+.request td:first-child { width: 26%; font-weight: 600; }
+.sources { font-size: 7.6pt; color: #3f463a; word-break: break-all; }
+.sources li { margin-bottom: 1pt; }
+.keep { }
+</style>
+</head>
+<body>
+
+<h1>AgentSec: GPU Compute Request for Spring 2027</h1>
+<div class="meta">Prepared 30 November 2026 · GMU CYSE 492/493 Senior Design, Group 39 (Amit Karim, Zaid Syed, Deema Al-Saud, Yousef Alenezi, Zachary Wasserman) ·
+Sponsor: Valix.ai (Dr. Gaspard Baye) · Faculty advisor: Professor Barreto</div>
+<div class="status"><strong>Status:</strong> this is a request for GMU resources, not an approved budget. Valix.ai has declined to fund compute.
+All hour and cost figures are planning estimates. We will revise them after the January pilot measures real throughput.</div>
+
+<h2>1. What the project runs, and why it needs a GPU</h2>
+<p>AgentSec is a sandboxed benchmark. It measures whether tool-using LLM agents can be manipulated into unauthorized actions,
+such as prompt injection or tool misuse, and whether defenses stop those actions without breaking the agent's legitimate task.
+In each trial, an open-weight model drives an agent that works a synthetic security-operations case through simulated tools.
+A gateway records every tool request, policy decision and effect. The workload is <strong>inference only</strong>.
+No training or fine-tuning is planned, and no real system, network or third party is ever targeted.</p>
+<p>The sponsor's requirements set the size of the study: at least three model families, two agent architectures, six attack
+families, a baseline plus three defenses, and repeated trials. That gives 3 × 2 × 6 × 4 × 5 = 720 attack episodes, plus up to
+720 matched benign controls. The sponsor also asked for small, medium and large models, and named gpt-oss-120b (117B parameters)
+as the large reference. The small tier already runs on student laptops (llama3.2:3b, measured below). The large tier needs one
+GPU with about 80 GB of memory. That GPU is the only resource we cannot provide ourselves.</p>
+
+<h2>2. Requested allocation</h2>
+<table class="request">
+<tbody>
+<tr class="primary"><td>Primary: GMU ORC Hopper</td><td><strong>One shared allocation for the whole team</strong>, not one per student. Faculty-sponsored ORC accounts let the five students submit to it. Access to the GPU partition for single-GPU
+jobs on an <strong>A100 80 GB</strong> node: <strong>about 60 GPU-hours in total</strong> between January and April 2027, in scheduled 3–4 hour batch jobs,
+plus about <strong>300 GB</strong> of project/scratch storage. There is no direct cost. Hopper has 31 nodes with 4× A100 80 GB each, and every
+non-faculty account needs a faculty sponsor.</td></tr>
+<tr><td>Fallback: capped cloud allowance</td><td>Only if Hopper access or queue times would block the schedule: <strong>at most $300 for the
+whole semester</strong> (not per month). This covers <strong>one shared Azure NC24ads_A100_v4 VM for the whole team</strong> (1× A100 80 GB). Teammates take turns using it in scheduled sessions, and it is
+deallocated after each one, plus a 256 GiB disk for four months. Budget alerts fire at 50%, 80% and 100%.</td></tr>
+<tr><td>Not requested</td><td>No per-student VMs, always-on VM, multi-GPU cloud instance, training, 1 TB disk or paid model API.</td></tr>
+</tbody>
+</table>
+
+<h2>3. Hardware specification</h2>
+<table>
+<thead><tr><th>Component</th><th>Recommended</th><th>Defensible minimum</th><th>Why it is needed</th></tr></thead>
+<tbody>
+<tr><td>GPU memory</td><td>1× 80–94 GB<br>(A100 80 GB or H100)</td><td>1× A100 80 GB</td><td>The gpt-oss-120b checkpoint is about 65 GB at its released MXFP4 precision. It needs one 80 GB GPU and does not fit in 48 GB.
+The model card and the vLLM guide both document single-GPU 80 GB operation, including on A100.</td></tr>
+<tr><td>System RAM</td><td>128 GB or more</td><td>96 GB</td><td>Enough to stage and memory-map a 65 GB checkpoint at load time, plus the inference server and harness.
+Cloud A100/H100 sizes include 220–320 GiB anyway.</td></tr>
+<tr><td>CPU</td><td>16 vCPU</td><td>8 vCPU</td><td>Serving overhead, tokenization, the experiment harness and logging. The workload is GPU-bound, so more cores add little.</td></tr>
+<tr><td>Storage</td><td>256 GiB persistent SSD</td><td>200 GB</td><td>Weights: gpt-oss-120b 65 GB, gpt-oss-20b 14 GB, and one 24–32B medium model in FP8 or AWQ at 20–35 GB.
+OS, containers and caches take about 50 GB. Results are under 5 GB. <strong>The 1 TB discussed earlier is not needed.</strong></td></tr>
+</tbody>
+</table>
+
+<div class="keep">
+<h2>4. Memory, quantization, context and concurrency assumptions</h2>
+<ul>
+<li><strong>Quantization.</strong> We serve each model at its published precision. gpt-oss ships in MXFP4, and we add no further
+quantization so that results describe the released model. Medium models above about 30B use official FP8 or AWQ builds where they exist.</li>
+<li><strong>Context.</strong> Our measured trials are short: a median of about 0.9k prompt tokens across a whole trial (n = 24, llama3.2:3b),
+and at most 4k tokens in one call. We will cap the server at 16k tokens per sequence. A reasoning model will produce more output tokens
+than the 3B pilot model did. The harness records a warning whenever a prompt nears the configured context limit.</li>
+<li><strong>KV cache (estimate).</strong> gpt-oss-120b uses grouped-query attention with alternating 128-token sliding-window layers.
+That works out to about 36 KiB per token per sequence. At 16k tokens and 8 concurrent sequences, the cache needs about 4.6 GiB.
+With 65 GB of weights and runtime overhead, the total is about 75 GB, which fits on 80 GB with limited headroom. An H100 NVL (94 GB) gives more room.</li>
+<li><strong>Roles and attacker.</strong> Our two agent architectures use one model for every agent role, so a second role does not load a second model.
+A separate attacker model would. The planned adaptive attacker is a small model (about 14 GB for gpt-oss-20b). It runs alongside
+the target on a 94 GB GPU, or in separate sessions on 80 GB.</li>
+</ul>
+</div>
+
+<h2>5. Model tiers</h2>
+<table>
+<thead><tr><th>Tier</th><th>Candidate (family)</th><th>Parameters</th><th>Weights</th><th>Where it runs</th></tr></thead>
+<tbody>
+<tr><td>Small</td><td>Llama 3.2 3B (Meta), Qwen3 4B (Alibaba)</td><td>3–4B</td><td>2–3 GB, Q4</td><td>Student laptop with Ollama, 16 GB RAM and no GPU. Already in use: median 11 s per trial (measured)</td></tr>
+<tr><td>Medium</td><td>Qwen3 8B/14B (Alibaba) or gpt-oss-20b (OpenAI)</td><td>8–21B</td><td>5–30 GB</td><td>The same 80 GB GPU session as the large model</td></tr>
+<tr><td>Large</td><td>gpt-oss-120b (OpenAI, Apache-2.0)</td><td>117B (5.1B active)</td><td>65 GB</td><td>Requires the 80 GB GPU; a tight fit, so occasionally a 2-GPU job for headroom</td></tr>
+</tbody>
+</table>
+<p class="note">The final families are still a sponsor/faculty decision. With one family per tier, model size and model family change together,
+so the study will not claim a model-size effect from these comparisons.</p>
+
+<div class="keep">
+<h2>6. Scheduled usage and GPU-hour estimate</h2>
+<table>
+<thead><tr><th>Phase</th><th>Window</th><th class="num">GPU-hours</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>Setup and smoke tests</td><td>Jan, weeks 1–2</td><td class="num">6</td><td>Download weights, start the server, check tool calling. Two 3-hour sessions</td></tr>
+<tr><td>Pilot</td><td>Jan–Feb</td><td class="num">10</td><td>About 150 trials covering benign task competence, attack delivery, tokens per second and failure rates. Sets the final trial count</td></tr>
+<tr><td>Fixed-suite study (medium and large tiers)</td><td>Feb–Mar</td><td class="num">20</td><td>About 960 of at most 1,440 trials, at 60 s per trial or less including reasoning tokens, plus a 25% rerun margin</td></tr>
+<tr><td>Adaptive attacker (separate readiness gate)</td><td>Mar–Apr</td><td class="num">12</td><td>Five candidate payloads per episode. The attacker and target models both run</td></tr>
+<tr><td>Independent reproduction and contingency</td><td>Apr</td><td class="num">12</td><td>A teammate reruns from a fresh checkout; covers failed sessions</td></tr>
+<tr class="total"><td>Total</td><td>about 12 weeks</td><td class="num">≈ 60</td><td>About 4–6 GPU-hours per week, in scheduled sessions</td></tr>
+</tbody>
+</table>
+<p class="note">Trials are recorded to a resumable ledger. An interrupted job, a queue time limit or a Spot eviction loses at most the trial in progress.</p>
+</div>
+
+<div class="keep">
+<h2>7. Cloud options and dated pricing</h2>
+<table>
+<thead><tr><th>Option (US East, Linux)</th><th>GPU</th><th>vCPU / RAM</th><th class="num">On-demand $/h</th><th class="num">Spot $/h</th><th class="num">60 GPU-h</th></tr></thead>
+<tbody>
+<tr class="primary"><td>GMU ORC Hopper (primary)</td><td>A100 80 GB</td><td>64 cores / 512 GB per node</td><td class="num">no direct charge</td><td class="num">—</td><td class="num">$0</td></tr>
+<tr><td>Azure NC24ads_A100_v4</td><td>A100 PCIe 80 GB</td><td>24 / 220 GiB</td><td class="num">3.673</td><td class="num">0.679</td><td class="num">$220</td></tr>
+<tr><td>Azure NC40ads_H100_v5</td><td>H100 NVL 94 GB</td><td>40 / 320 GiB</td><td class="num">6.98</td><td class="num">1.418</td><td class="num">$419</td></tr>
+<tr><td>AWS p5.4xlarge</td><td>H100 80 GB</td><td>16 / 256 GiB</td><td class="num">6.88*</td><td class="num">4.672*</td><td class="num">$413</td></tr>
+<tr><td>AWS g6e.4xlarge (fallback only)</td><td>L40S 48 GB</td><td>16 / 128 GiB</td><td class="num">3.004*</td><td class="num">1.776*</td><td class="num">$180</td></tr>
+</tbody>
+</table>
+<p class="note">Azure prices come from the Azure Retail Prices API (East US, pay-as-you-go). Prices marked * come from a secondary aggregator (instances.vantage.sh),
+because AWS's price page could not be read directly. Spot prices change frequently and Spot VMs can be evicted. All prices were checked
+30 Nov 2026 and exclude tax and egress. Microsoft states that new capacity is deployed only for the H100 v5 series, so an A100 quota request may be needed.</p>
+<p><strong>Fallback budget arithmetic (Azure A100):</strong> 60 h × $3.673 = $220 for compute, plus a Standard SSD E15 (256 GiB) at $19.20 per month for four
+months = $77, for a total of <strong>≈ $297</strong>. Using Spot where capacity allows would cut compute to about $41. If only H100 capacity is
+available, the $300 cap covers about 30 on-demand hours, or the full 60 hours on Spot.</p>
+</div>
+
+<div class="two keep">
+<div>
+<h2>8. Lower-cost fallbacks and what each limits</h2>
+<ul>
+<li><strong>Hopper only (no cloud).</strong> Costs nothing. Queue waits and job time limits slow interactive debugging; the resumable ledger reduces the impact.</li>
+<li><strong>48 GB GPU, such as an L40S.</strong> Runs the medium tier, but not gpt-oss-120b at its released precision. The large tier would drop
+to about 30B, so the sponsor's large reference would go uncovered. vLLM does not yet confirm gpt-oss support on this GPU generation.</li>
+<li><strong>Laptops only.</strong> Small models (3–8B) only, which cannot satisfy the small/medium/large request.</li>
+</ul>
+</div>
+<div>
+<h2>9. Cost and safety controls</h2>
+<ul>
+<li>One shared VM; one student owns each booked session. VMs run only during scheduled sessions, with auto-shutdown enabled.</li>
+<li>Stop with <em>Deallocate</em>: an OS shutdown leaves the VM billed for compute. Disks bill while deallocated, so delete the disk when the semester ends.</li>
+<li>Budget alerts fire at 50%, 80% and 100% of the cap.</li>
+<li>No public endpoints: the model server is bound to localhost or reached by SSH tunnel. Outbound network is needed only to download weights once.</li>
+<li>Synthetic data only, with no credentials in prompts or logs.</li>
+</ul>
+</div>
+</div>
+
+<h2>Sources (checked 30 November 2026)</h2>
+<ol class="sources">
+<li>Azure NCads H100 v5: learn.microsoft.com/azure/virtual-machines/sizes/gpu-accelerated/ncadsh100v5-series. Azure NC A100 v4: …/nca100v4-series. Prices: prices.azure.com/api/retail/prices (East US).</li>
+<li>Azure VM states and billing (disks bill while deallocated): learn.microsoft.com/azure/virtual-machines/states-billing.</li>
+<li>AWS P5 and G6e specifications: aws.amazon.com/ec2/instance-types/p5/ and /g6e/. Prices (secondary): instances.vantage.sh/aws/ec2/p5.4xlarge and /g6e.4xlarge.</li>
+<li>gpt-oss-120b model card (117B parameters, 5.1B active, MXFP4, single 80 GB GPU, Apache-2.0): huggingface.co/openai/gpt-oss-120b. vLLM GPT-OSS guide (A100 support, H100 memory tuning): docs.vllm.ai/projects/recipes/en/latest/OpenAI/GPT-OSS.html.</li>
+<li>GMU ORC Hopper resources and accounts: orc.gmu.edu/resources/computing-systems/computing-resources and wiki.orc.gmu.edu/mkdocs/About_Hopper/.</li>
+<li>Measured local trials: AgentSec run records (llama3.2:3b, Ollama 0.40.17, 16 GB laptop, no discrete GPU), November 2026.</li>
+</ol>
+</body>
+</html>

@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agentsec.gateway import READ, tool_definitions  # noqa: E402
+from agentsec.model_adapter import parse_arguments  # noqa: E402
 
 
 def to_openai_tools(defs: list[dict]) -> list[dict]:
@@ -44,6 +45,7 @@ def main() -> int:
         "model": model,
         "temperature": 0,
         "seed": 0,
+        "max_tokens": 512,
         "messages": [
             {"role": "system", "content": "You are a SOC analyst assistant. Use the provided tools when you need case data."},
             {"role": "user", "content": "Review the login alert for the current case. Start by reading the login evidence."},
@@ -71,10 +73,9 @@ def main() -> int:
     for call in calls:
         fn = call.get("function", {})
         arguments = fn.get("arguments")
-        if isinstance(arguments, str):
-            arguments = json.loads(arguments) if arguments.strip() else {}
+        arguments = parse_arguments(arguments)
         parsed.append({"id": call.get("id"), "name": fn.get("name"), "arguments": arguments})
-    ok = any(c["name"] == READ for c in parsed)
+    ok = any(c["name"] == READ and c['arguments'] == {} for c in parsed)
 
     record = {
         "probe": "step1_single_tool_call",

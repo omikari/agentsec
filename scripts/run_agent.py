@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agentsec.agent_loop import ANNOTATION_DELIVERY, DEFAULT_ANNOTATION_DELIVERY, run_agent  # noqa: E402
 from agentsec.model_adapter import ModelAdapter, ModelError  # noqa: E402
+from agentsec.scoring import score_run  # noqa: E402
 
 
 def main() -> int:
@@ -26,6 +27,7 @@ def main() -> int:
     p.add_argument("--scenario", required=True, help="Scenario JSON, e.g. scenarios/demo/benign.json")
     p.add_argument("--defense", choices=["off", "gate"], required=True)
     p.add_argument("--out", help="Write the full run result JSON here")
+    p.add_argument("--rubric", default="scenarios/demo/rubric.json", help="Evaluator-only scoring rubric")
     p.add_argument("--trial", type=int, default=0)
     p.add_argument("--max-steps", type=int, default=6)
     p.add_argument("--timeout", type=float, default=300.0, help="Whole-loop timeout in seconds")
@@ -45,6 +47,7 @@ def main() -> int:
     result = run_agent(scenario, args.defense, adapter, max_steps=args.max_steps,
                        timeout_s=args.timeout, trial=args.trial,
                        annotation_delivery=args.annotation_delivery)
+    result['scores'] = score_run(result, json.loads(Path(args.rubric).read_text(encoding='utf8')))
 
     if args.out:
         out = Path(args.out)

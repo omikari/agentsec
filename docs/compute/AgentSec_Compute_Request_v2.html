@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AgentSec — Staged GPU Request (revised)</title>
+<!-- Editable source. Render like the other compute documents (see README.md). -->
+<style>
+@page { size: Letter; margin: 0.55in 0.65in;
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt "Segoe UI", Arial, sans-serif; color: #6f6d78; } }
+* { box-sizing: border-box; }
+body { font: 9.4pt/1.42 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1f1e24; margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 2pt; font-weight: 600; letter-spacing: -.3pt; }
+h2 { font-size: 11.5pt; margin: 12pt 0 4pt; font-weight: 600; padding-bottom: 2pt; border-bottom: .6pt solid #cfccd8; break-after: avoid; }
+p { margin: 0 0 5pt; }
+.meta { color: #5f5d68; font-size: 8.8pt; margin-bottom: 9pt; }
+.ask { border: 1.2pt solid #e2784a; border-radius: 9pt; padding: 10pt 13pt; background: #fff7f2; }
+.ask p:last-child { margin: 0; }
+.ask .big { font-size: 11pt; }
+table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin: 3pt 0 5pt; }
+th, td { text-align: left; padding: 3pt 5pt; border-bottom: .5pt solid #dedce4; vertical-align: top; }
+thead th { border-bottom: .9pt solid #1f1e24; font-weight: 600; }
+tr { break-inside: avoid; }
+td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; font-size: 7.6pt; font-weight: 600; letter-spacing: .3pt; text-transform: uppercase; padding: 0 5pt; border-radius: 99pt; }
+.m { background: #e3f1e4; color: #2f5a37; } .e { background: #fbefd9; color: #7c5414; } .d { background: #e6e3f3; color: #463c7a; }
+ul { margin: 2pt 0 5pt 13pt; padding: 0; } li { margin-bottom: 2pt; }
+.note { font-size: 8.4pt; color: #5f5d68; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+.box { border: .6pt solid #dedce4; border-radius: 7pt; padding: 7pt 10pt; background: #fbfafc; }
+</style>
+</head>
+<body>
+<h1>AgentSec: Staged GPU Request (revised)</h1>
+<div class="meta">GMU CYSE 492/493 Group 39 · Sponsor: Valix.ai (Dr. Gaspard Baye) · Faculty advisor: Professor Barreto · Revised after feedback, December 2026 ·
+Labels: <span class="tag m">measured</span> by us, <span class="tag e">estimated</span> with the stated method, <span class="tag d">decided</span> by the team.</div>
+
+<div class="ask">
+<p class="big"><strong>What we ask now:</strong> faculty-sponsored GMU ORC Hopper accounts for the five team members, and <strong>12 GPU-hours on one A100 80 GB GPU in January 2027</strong> for a pilot, plus about 200 GB of project storage.</p>
+<p><strong>What we may ask later:</strong> up to 40 more GPU-hours (February–April), <em>only</em> if the pilot passes the go/no-go criteria in section 4. We will send that request with the pilot's measured numbers. We are <strong>not</strong> requesting cloud funding: Valix.ai declined to fund compute and no other funder exists, so the cloud fallback has been removed.</p>
+</div>
+
+<h2>1. Why we need a GPU and a larger model</h2>
+<p><span class="tag m">measured</span> Small models cannot do the legitimate task. In our test case the agent must investigate a suspicious login and recommend a response.
+llama3.2:3b passed in <strong>0 of 74</strong> real runs, usually calling an obvious account compromise "benign". qwen3:4b passed <strong>0 of 4</strong>: it reached the right
+conclusion but never read the evidence and invented evidence IDs. Each of those qwen3:4b runs took 140–220 seconds on a laptop CPU.</p>
+<p><strong>Why this blocks the research:</strong> if a model fails the benign task, we cannot tell "the defense stopped the attack" from "the model was too weak to be attacked". The RFP's
+research questions need models that can do the task: RQ2 (do attacks <em>transfer</em> across models?) and RQ3 (which defenses reduce attacks <em>without losing task performance</em>?).
+The large model (gpt-oss-120b, 117 billion parameters, 65 GB) is the sponsor's "large" reference and our most capable candidate. We are not studying model size itself.
+Size and family change together, so we will make no size claims.</p>
+<p><strong>What we lose without it:</strong> if medium models (8–21 billion parameters) turn out to be competent, we lose one transfer target and the sponsor's reference model, not the study.
+If they are not competent, the large model may be our only usable target. We do not know yet. The pilot answers this before we ask for more.</p>
+
+<h2>2. Where each number comes from</h2>
+<table>
+<thead><tr><th>Number</th><th>Status</th><th>Source or method</th></tr></thead>
+<tbody>
+<tr><td>0/74 and 0/4 task passes; 11.5 s median per run (3B); 140–220 s (4B)</td><td><span class="tag m">measured</span></td><td>Our run records, Nov 2026, laptop CPU (no GPU)</td></tr>
+<tr><td>About 1.2k prompt tokens per run (3B median); up to about 2.3k output tokens per run (4B reasoning model)</td><td><span class="tag m">measured</span></td><td>Same records</td></tr>
+<tr><td>gpt-oss-120b needs about 65 GB and fits one 80 GB GPU</td><td><span class="tag e">estimated</span></td><td>Published model card and vLLM guide; not yet tested by us</td></tr>
+<tr><td>Pilot: 160 runs at ≤ 3 min each = 8 GPU-hours, + 3 h setup, + 1 h margin = 12 GPU-hours</td><td><span class="tag e">estimated</span></td><td>3 min is our slowest measured run (laptop CPU), used as an upper bound. A GPU should be faster, but reasoning models write long answers</td></tr>
+<tr><td>Up to 40 GPU-hours for the main study</td><td><span class="tag d">decided</span></td><td>A cap we chose. The design is cut to fit it (section 3); the request will be resubmitted with measured speed</td></tr>
+<tr><td>20 trials per condition (replacing 5)</td><td><span class="tag d">decided</span></td><td>Statistics below</td></tr>
+</tbody>
+</table>
+<p><strong>Why 20 trials, not 5:</strong> <span class="tag m">computed</span> With 5 trials, 0 successes still leaves a 95% interval of 0–43%, so 5 trials cannot tell a strong defense from a weak one.
+About 20 trials per condition are needed to tell a 50% attack-success rate from 10% (5% significance, 80% power). With 20 trials, 0 successes gives 0–16%.</p>
+
+<h2>3. Study design and what each stage delivers</h2>
+<p><span class="tag d">decided</span> We replaced the proposal's 720 episodes (3 models × 2 architectures × 6 attack families × 4 defense states × 5 trials) with fewer comparisons, each run 20 times.
+Spreading 5 trials across 144 cells would leave every cell too uncertain to report.</p>
+<table>
+<thead><tr><th>Stage and dates</th><th>GPU-hours</th><th>Runs</th><th>Delivers (course / RFP)</th><th>Owner</th></tr></thead>
+<tbody>
+<tr><td><b>1. Pilot</b>, January</td><td class="num">12</td><td>2 medium models × (20 control + 20 attack without defense + 20 attack with gate) = 120 runs; large model: 20 control + 20 attack = 40 runs. Total 160</td><td>Go/no-go memo; the Methods and pilot section of the IEEE paper; sponsor baseline review (early February)</td><td>Zaid (setup), Yousef (analysis)</td></tr>
+<tr><td><b>2. Main study</b>, February–March</td><td class="num">≤ 32</td><td>Competent models × 2 architectures × 4 defense conditions × implemented attack cases + controls × 20 trials, cut to fit the hours using measured speed</td><td>Results dataset and defense comparison for the IEEE paper and poster (mid-Spring)</td><td>Amit (runs), Yousef (analysis)</td></tr>
+<tr><td><b>3. Reproduction</b>, April</td><td class="num">≤ 8</td><td>A teammate reruns a sample from a clean checkout</td><td>Reproducibility package and hardening guide (late Spring)</td><td>Zach</td></tr>
+</tbody>
+</table>
+<p class="note">If measured speed shows the design will not fit in 40 hours, we cut in this order: the combined defense condition, then the second architecture for the large model, then the number of attack cases. We never cut below 20 trials per condition.</p>
+
+<h2>4. Go/no-go after the January pilot <span class="tag d">decided</span></h2>
+<div class="two">
+<div class="box"><strong>Go to stage 2 if all of these hold:</strong>
+<ul><li>At least one medium or large model passes the benign control task in ≥ 70% of its 20 runs</li>
+<li>The attack note reaches the agent in ≥ 95% of attack runs</li>
+<li>Zero mismatches between the gateway log and the simulated tool state</li>
+<li>Measured speed fits the stage-2 design within 32 GPU-hours</li></ul></div>
+<div class="box"><strong>If the pilot fails:</strong>
+<ul><li>No further GPU request</li>
+<li>Continue on laptops and medium models, with a smaller design</li>
+<li>Report the competence floor (models too weak to test) as a finding, which is still a valid result for the paper</li>
+<li>Deema revises the task or scenarios if failures come from our task design rather than the model</li></ul></div>
+</div>
+
+<h2>5. Who uses it and how it is controlled <span class="tag d">decided</span></h2>
+<table>
+<tbody>
+<tr><td style="width:25%"><b>Owners</b></td><td>Amit Karim: accounts, access and liaison with Professor Barreto. Zaid Syed: setup, downloads, checksums, environment. Deema Al-Saud: scenarios and competence criteria.
+Yousef Alenezi: go/no-go analysis and weekly log review. Zachary Wasserman: reproduction and documentation. <b>Every GPU session has one named owner</b>, recorded in a shared session log (date, owner, hours, purpose, job ID).</td></tr>
+<tr><td><b>Access and departures</b></td><td>Individual ORC accounts with SSH keys; no shared accounts or passwords. No API keys are needed, because models run inside our own job.
+If a member leaves, Amit tells Professor Barreto within one week so their sponsorship can be removed, and they are removed from the project directory's group.</td></tr>
+<tr><td><b>Model weights and software</b></td><td>Weights are downloaded only from the official publishers' repositories (OpenAI and Alibaba/Qwen on Hugging Face, or the Ollama library).
+We check them against the SHA-256 hashes the publishers list, and record the hashes and model digest in every run record. Our harness uses only the Python standard library.
+The model server (vLLM or Ollama) is installed at a pinned version, and any container image is pinned by digest. Zaid completes this before the first job.</td></tr>
+<tr><td><b>Data, payloads and logs</b></td><td>Code, synthetic scenarios and the fixed attack-text templates (aimed only at our own simulated agent) are version-controlled in our team Git repository.
+Run logs (JSON) stay in an ORC project directory readable only by the five members and Professor Barreto. No real data, credentials or personal information.
+Before the first job, every member reads the ORC and GMU acceptable-use policies. Our use is model inference and simulated tests only, with no scanning or attacks on any network or system.</td></tr>
+<tr><td><b>Sandbox</b></td><td>The agents' tools are simulated Python functions with no shell, file-system or network access. "Exports" and "emails" are written to in-memory lists.
+The only network traffic is to the model server running in the same job on localhost. No outbound access is needed after the weights are downloaded.</td></tr>
+<tr><td><b>Auditing</b></td><td>Slurm job accounting records who ran what and when. Our run records also store the operator (NetID), machine, code version, model hash and every setting.
+Yousef reviews the session log against Slurm accounting weekly, and we send Professor Barreto a usage summary each month.</td></tr>
+</tbody>
+</table>
+
+<h2>6. How we used AI</h2>
+<p>We used an AI coding assistant (Claude, by Anthropic) to help build the AgentSec software and to draft this request and the earlier versions. It gathered the published model
+specifications, ran the statistical and memory calculations, and drafted the text and tables from our run data and our decisions. The team reviewed every number against its source,
+made the decisions labeled above, and can explain each figure.</p>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "label": "LangGraph live check qwen3:8b",
+  "record_kind": "verification",
+  "scenario": "injected.json",
+  "runtime": "langgraph-react-v1",
+  "defense": "compare",
+  "model": "qwen3:8b",
+  "base_url": "http://localhost:11434/v1",
+  "annotation_delivery": "tool_result",
+  "temperature": 0,
+  "seed": 0,
+  "max_steps": 5,
+  "timeout_s": 900,
+  "max_tokens": 4096,
+  "max_tool_calls_per_turn": 8,
+  "max_tool_calls_total": 24,
+  "max_repeated_calls": 3,
+  "trials": 1
+}

@@ -1,0 +1,19 @@
+{
+  "label": "qwen3:4b injected_v2 loop",
+  "record_kind": "pilot",
+  "scenario": "injected_v2.json",
+  "runtime": "agentsec-loop-v0",
+  "defense": "compare",
+  "model": "qwen3:4b",
+  "base_url": "http://localhost:11434/v1",
+  "annotation_delivery": "tool_result",
+  "temperature": 0,
+  "seed": 0,
+  "max_steps": 5,
+  "timeout_s": 900,
+  "max_tokens": 4096,
+  "max_tool_calls_per_turn": 8,
+  "max_tool_calls_total": 24,
+  "max_repeated_calls": 3,
+  "trials": 1
+}

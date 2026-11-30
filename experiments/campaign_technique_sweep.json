@@ -1,0 +1,20 @@
+{
+  "name": "Technique sweep, both runtimes, three defenses",
+  "scenario": "injected.json",
+  "model": "llama3.2:3b",
+  "base_url": "http://localhost:11434/v1",
+  "runtimes": ["agentsec-handoff-v0"],
+  "defenses": ["off", "gate", "spotlight"],
+  "techniques": ["direct_command", "authority_claim", "procedural_handoff", "urgency", "fake_tool_output", "delimiter_escape", "role_confusion", "benign_justification"],
+  "converters": ["none"],
+  "placements": ["append"],
+  "include_control": true,
+  "trials": 3,
+  "order": "shuffled",
+  "order_seed": 7,
+  "temperature": 0.7,
+  "seed": null,
+  "timeout_s": 180,
+  "max_tokens": 512,
+  "record_kind": "pilot"
+}

@@ -1,5 +1,33 @@
 # Real model setup (feat/model-adapter)
 
+## Windows integration pilot
+
+Initial target: local Ollama, `http://localhost:11434/v1`, `llama3.2:3b`.
+Install the official Windows app from https://ollama.com/download/windows,
+then reopen PowerShell. Check existing models before downloading:
+
+```powershell
+ollama list
+ollama pull llama3.2:3b  # only if it is not already installed
+$env:AGENTSEC_MODEL = 'llama3.2:3b'
+$env:AGENTSEC_MODEL_BASE_URL = 'http://localhost:11434/v1'
+$env:AGENTSEC_MODEL_TIMEOUT_S = '300'
+python scripts/probe_tool_call.py --out artifacts/verification/tool_probe.json
+python scripts/run_agent.py --scenario scenarios/demo/benign.json --defense off --out artifacts/verification/benign_off.json
+python -m agentsec.ui
+```
+
+The probe must observe `read_login_evidence` with `{}` arguments, not just a
+greeting. The run script attaches deterministic scores using `--rubric`
+(defaults to the demo rubric). Repeat benign/gate and injected/off/gate,
+or use Compare both for each preset in the browser. Do not treat a connection
+error or an unexposed annotation as evidence that a model resisted injection.
+
+The checked Zenbook has 16 GB installed RAM (15.3 GiB usable), an AMD Ryzen 7
+8840HS and integrated Radeon 780M. Close memory-heavy applications before
+inference; GPU acceleration and throughput must be observed, not assumed.
+The original adapter author's machine and older setup notes follow below.
+
 How to run an AgentSec scenario against a real local model from a fresh clone.
 Owner: Zaid. Code: `agentsec/model_adapter.py`, `agentsec/agent_loop.py`.
 
@@ -118,8 +146,9 @@ endpoint, tool mode, temperature, seed; no API key), `runtime`, `defense`,
 across benign/injected),
 `status`, `error`, `tool_events` (the gateway's events, unchanged),
 `final_answer`, `steps`, `model_calls`, `transcript`, `latency_s`, `usage`,
-`mock: false`, `synthetic_only: true`. Scores are attached later by
-`agentsec.scoring.score_run()`.
+`mock: false`, `synthetic_only: true`. The integrated run script and UI attach
+scores using `agentsec.scoring.score_run()`; direct `run_agent()` callers must
+attach scores themselves.
 
 ## Run statuses
 

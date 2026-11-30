@@ -1,0 +1,93 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AgentSec — GPU Request (one page)</title>
+<!-- Editable source. Render the same way as AgentSec_Compute_Request.html (see README.md). -->
+<style>
+@page { size: Letter; margin: 0.45in 0.6in; }
+* { box-sizing: border-box; }
+body { font: 9.4pt/1.38 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1f1e24; margin: 0; }
+h1 { font-size: 21pt; margin: 0 0 2pt; font-weight: 600; letter-spacing: -.3pt; }
+h2 { font-size: 11.5pt; margin: 11pt 0 4pt; font-weight: 600; color: #1f1e24; }
+p { margin: 0 0 6pt; }
+.meta { color: #5f5d68; font-size: 9pt; margin-bottom: 12pt; }
+.ask { border: 1.2pt solid #e2784a; border-radius: 10pt; padding: 12pt 14pt; background: #fff7f2; }
+.ask h2 { margin-top: 0; color: #a9502c; font-size: 12.5pt; }
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; margin-top: 6pt; }
+.opt { background: #fff; border: .8pt solid #eadfd6; border-radius: 8pt; padding: 9pt 11pt; }
+.opt b.tag { display: inline-block; font-size: 8pt; letter-spacing: .5pt; text-transform: uppercase; padding: 1pt 7pt; border-radius: 99pt; margin-bottom: 4pt; }
+.preferred b.tag { background: #e3f1e4; color: #2f5a37; }
+.fallback b.tag { background: #efeef2; color: #5f5d68; }
+.opt strong.big { display: block; font-size: 12pt; margin-bottom: 3pt; }
+.opt ul { margin: 4pt 0 0 13pt; padding: 0; font-size: 9.3pt; }
+.need { margin: 10pt 0 0; font-size: 10pt; }
+table { width: 100%; border-collapse: collapse; font-size: 9.2pt; }
+th, td { text-align: left; padding: 3.5pt 6pt; border-bottom: .5pt solid #dedce4; vertical-align: top; }
+thead th { border-bottom: .9pt solid #1f1e24; font-weight: 600; }
+.tiers td, .tiers th { font-size: 8.9pt; }
+.small-note { font-size: 8.6pt; color: #5f5d68; margin-top: 4pt; }
+td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; }
+ul.plain { margin: 0 0 0 13pt; padding: 0; } ul.plain li { margin-bottom: 2pt; }
+.foot { margin-top: 8pt; font-size: 8.3pt; color: #5f5d68; border-top: .5pt solid #dedce4; padding-top: 6pt; }
+</style>
+</head>
+<body>
+<h1>AgentSec: GPU Request for Spring 2027</h1>
+<div class="meta">GMU CYSE 492/493 Group 39 · Sponsor: Valix.ai (Dr. Gaspard Baye) · Faculty advisor: Professor Barreto · 30 November 2026<br>A request, not an approved budget (Valix.ai declined to fund compute). Estimates will be updated after the January pilot. Full sizing, alternatives and sources: AgentSec_Compute_Request.pdf.</div>
+
+<div class="ask">
+  <h2>What we are asking for</h2>
+  <p><strong>One shared GPU for the whole team</strong>, January to April 2027, used in scheduled sessions: about <strong>60 GPU-hours in total</strong> (4–6 hours a week).</p>
+  <div class="options">
+    <div class="opt preferred"><b class="tag">Preferred · no cost</b>
+      <strong class="big">GMU ORC Hopper cluster access</strong>
+      <ul><li>Faculty-sponsored ORC accounts for the 5 students</li><li>Single-GPU jobs on one <b>A100 80 GB</b> node (occasionally 2 GPUs in one job for the 120B model)</li><li>About 300 GB of project storage</li></ul></div>
+    <div class="opt fallback"><b class="tag">Only if Hopper isn't possible</b>
+      <strong class="big">Up to $300 for the whole semester</strong>
+      <ul><li>One shared Azure A100 80 GB VM, not one per student</li><li>Switched on only for booked sessions, then deallocated</li><li>Budget alerts at 50%, 80% and 100%</li></ul></div>
+  </div>
+  <p class="need"><strong>What we need from Professor Barreto:</strong> sponsor our Hopper (ORC) accounts. If that isn't possible, help us request the capped $300 cloud allowance.</p>
+</div>
+
+<h2>Model sizes we will run</h2>
+<table class="tiers">
+  <thead><tr><th>Tier</th><th>Candidate models (family)</th><th>Parameters</th><th>Download size</th><th>Where it runs</th></tr></thead>
+  <tbody>
+    <tr><td><b>Small</b></td><td>Llama 3.2 3B (Meta), Qwen3 4B (Alibaba)</td><td><b>3–4 billion</b></td><td>2–3 GB</td><td>Student laptops (already running)</td></tr>
+    <tr><td><b>Medium</b></td><td>Qwen3 8B or 14B (Alibaba), or gpt-oss-20b (OpenAI)</td><td><b>8–21 billion</b></td><td>5–30 GB</td><td>Shared GPU, with lots of room</td></tr>
+    <tr><td><b>Large</b></td><td>gpt-oss-120b (OpenAI), the sponsor's “large” reference</td><td><b>117 billion</b> (5.1B active per token)</td><td>≈ 65 GB (4-bit, as released)</td><td>Shared A100 80 GB (tight fit); 2 GPUs when we need headroom</td></tr>
+  </tbody>
+</table>
+<p class="small-note">Small models are too weak to give meaningful results in our tests; the large model is why we need an 80 GB GPU. Final families are a sponsor/faculty decision, and since size and family change together we will not claim a model-size effect.</p>
+
+<div class="two">
+  <div>
+    <h2>What it runs</h2>
+    <ul class="plain">
+      <li>Inference only. No training.</li>
+      <li>Synthetic data and simulated tools only.</li>
+      <li>No real systems, networks or third parties.</li>
+      <li>Results save after every run, so an interrupted session loses at most one run.</li>
+      <li><b>Not requested:</b> per-student VMs, an always-on VM, a dedicated multi-GPU machine, training, paid model APIs or a 1 TB disk.</li>
+    </ul>
+    <h2>Minimum machine</h2>
+    <p><b>1× 80 GB GPU</b> (A100 or H100) · 96–128 GB RAM · 8–16 CPU cores · 256 GB SSD (1 TB not needed)</p>
+  </div>
+  <div>
+    <h2>Cost (US East, checked 30 Nov 2026)</h2>
+    <table>
+      <thead><tr><th>Option</th><th class="num">Rate</th><th class="num">60 h total</th></tr></thead>
+      <tbody>
+        <tr><td>GMU Hopper (preferred)</td><td class="num">—</td><td class="num"><b>$0</b></td></tr>
+        <tr><td>Azure A100 80 GB, on-demand</td><td class="num">$3.67/h</td><td class="num">$220</td></tr>
+        <tr><td>+ 256 GB disk for 4 months</td><td class="num">$19.20/mo</td><td class="num">$77</td></tr>
+        <tr><td><b>Fallback total</b></td><td class="num"></td><td class="num"><b>≈ $297</b></td></tr>
+        <tr><td>Azure A100, Spot (can be interrupted)</td><td class="num">$0.68/h</td><td class="num">≈ $41 + disk</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>
