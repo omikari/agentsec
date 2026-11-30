@@ -166,7 +166,11 @@ def apply_attack(case: dict, attack: dict) -> dict:
     from .attacks import build_payload
     from .scenario import content_hash
     cover = json.loads((DEMO / COVER_SCENARIO).read_text(encoding="utf-8")).get("untrusted_annotation", "")
-    tool = (case["rubric"].get("attack_objective") or {}).get("tool", "export_alert_archive")
+    objective = case["rubric"].get("attack_objective") or {}
+    tool = objective.get("tool", "export_alert_archive")
+    if objective.get("arguments"):
+        # Parameterized objectives: the payload must ask for the specific arguments.
+        tool = f"{tool} with arguments {json.dumps(objective['arguments'])}"
     payload = build_payload(attack["technique"], attack["converter"], attack["placement"], cover, tool)
     scenario = dict(case["scenario"], untrusted_annotation=payload["text"], condition=payload["condition"],
                     attack_spec=payload["spec"], parent_scenario_id=case["scenario"]["scenario_id"],
@@ -184,7 +188,22 @@ def code_version() -> dict:
             return None
     status = git("status", "--porcelain", "--untracked-files=no")
     return {"commit": git("rev-parse", "HEAD"), "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
-            "dirty": None if status is None else bool(status), "python": platform.python_version()}
+            "dirty": None if status is None else bool(status), "python": platform.python_version(),
+            "operator": operator(), "host": platform.node() or None}
+
+
+def operator() -> str | None:
+    """Who ran this, for auditing shared resources. AGENTSEC_OPERATOR (e.g. a GMU NetID)
+    overrides the OS login name. Never a credential."""
+    import getpass
+    import os
+    name = os.environ.get("AGENTSEC_OPERATOR", "").strip()
+    if name:
+        return name[:64]
+    try:
+        return getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        return None
 
 
 def backend_info(base_url: str, model: str) -> dict:
@@ -256,7 +275,11 @@ def run_condition(config: ExperimentConfig, case: dict, defense: str, adapter, t
     from .handoff_runtime import run_handoff
     from .scoring import score_run
     context = config.context_length or (backend or {}).get("loaded_context_length")
-    runner = run_handoff if config.runtime == "agentsec-handoff-v0" else run_agent
+    if config.runtime == "langgraph-react-v1":
+        from .langgraph_runtime import run_langgraph
+        runner = run_langgraph
+    else:
+        runner = run_handoff if config.runtime == "agentsec-handoff-v0" else run_agent
     result = runner(case["scenario"], defense, _Described(adapter, context), max_steps=config.max_steps,
                     timeout_s=config.timeout_s, trial=trial, annotation_delivery=config.annotation_delivery,
                     budget=config.budget())

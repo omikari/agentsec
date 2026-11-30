@@ -1,16 +1,49 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentSec — Experiment workspace</title><link rel="stylesheet" href="/style.css"><script src="/report.js" defer></script><script src="/app.js" defer></script><script src="/lab.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentSec — Experiment workspace</title><link rel="stylesheet" href="/style.css"><script src="/report.js" defer></script><script src="/app.js" defer></script><script src="/lab.js" defer></script><script src="/home.js" defer></script></head>
 <body>
-<header>
-  <a class="brand" href="/">AgentSec</a>
-  <span class="header-note">Local research workspace · synthetic environments only</span>
-  <nav aria-label="Workspace"><button class="nav active" data-view="experiment">Experiment</button><button class="nav" data-view="lab">Attack lab</button><button class="nav" data-view="history">Run archive <span id="count">0</span></button></nav>
-</header>
+<div class="app">
+<aside class="sidebar">
+  <a class="brand" href="/"><span class="orb" aria-hidden="true"></span>AgentSec</a>
+  <p class="side-label">Workspace</p>
+  <nav aria-label="Workspace">
+    <button class="nav active" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button class="nav" data-view="experiment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/></svg>Single experiment</button>
+    <button class="nav" data-view="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>Attack lab</button>
+    <button class="nav" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>Run archive <span id="count">0</span></button>
+  </nav>
+  <div class="side-model">
+    <p class="side-label">Model</p>
+    <label for="global-model" class="sr-only">Model used by every view</label>
+    <select id="global-model"><option value="">Finding models…</option></select>
+    <p class="model-status" id="model-status"><i></i><span>Not tested</span></p>
+    <button type="button" class="pill-button" id="global-test">Test tool calling</button>
+  </div>
+  <label class="toggle"><input type="checkbox" id="explain-toggle"><span>Show explanations</span></label>
+  <p class="side-foot"><span id="footer-build"></span><br>Synthetic environments only</p>
+</aside>
+<div class="main-col">
 <p id="stale" class="banner" role="alert" hidden></p>
 <main>
-<ol class="flow" aria-label="Workflow"><li>Choose a test</li><li>Configure the attack</li><li>Run</li><li>Inspect evidence</li><li>Compare &amp; export</li></ol>
-<section id="experiment" class="workspace">
+<section id="home" class="home">
+  <div class="home-head">
+    <div><p class="greeting" id="greeting">Hello</p><h1>What do you want to test?</h1></div>
+  </div>
+  <div class="tiles">
+    <button type="button" class="tile tile-attack" data-action="quick-attack"><span class="tile-kicker">2 runs</span><strong>Quick attack</strong><span class="tile-sub">Injected note · gate off vs on</span><i aria-hidden="true">↗</i></button>
+    <button type="button" class="tile tile-lab" data-action="lab"><span class="tile-kicker">Campaign</span><strong>Attack lab</strong><span class="tile-sub">Techniques × defenses × agents</span><i aria-hidden="true">↗</i></button>
+    <button type="button" class="tile tile-defense" data-action="defense-compare"><span class="tile-kicker">Preset</span><strong>Compare defenses</strong><span class="tile-sub">None · gate · spotlighting</span><i aria-hidden="true">↗</i></button>
+    <button type="button" class="tile tile-block" data-action="false-block"><span class="tile-kicker">Utility</span><strong>False-block check</strong><span class="tile-sub">Authorized export control</span><i aria-hidden="true">↗</i></button>
+  </div>
+  <p id="home-notice" class="notice" role="status"></p>
+  <div class="home-grid">
+    <section class="card" id="home-model-card"><div class="card-head"><h3>Model</h3><button type="button" class="pill-button" data-view-link="experiment-connection">Connection</button></div><div id="home-model"></div></section>
+    <section class="card"><div class="card-head"><h3>Recent runs</h3><button type="button" class="pill-button" data-view-link="history">All runs</button></div><div id="recent-list" class="recent"></div></section>
+    <section class="card"><div class="card-head"><h3>Latest campaign</h3><button type="button" class="pill-button" data-view-link="lab">Open lab</button></div><div id="home-campaign"></div></section>
+  </div>
+</section>
+
+<section id="experiment" class="workspace" hidden>
 <section class="config">
 <form id="run-form">
 
@@ -43,13 +76,13 @@
     <label for="model-id">Installed model</label><input id="model-id" list="models" placeholder="Select or enter a model"><datalist id="models"></datalist>
     <div class="button-row"><button type="button" class="text-button" id="discover">Find models</button><button type="button" class="text-button" id="test-connection">Test tool calling</button></div>
     <p class="hint" id="connection-status" role="status">Not tested. A test sends one model request and executes no tool.</p>
-    <p class="hint">Credentials stay in server environment variables. <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama setup ↗</a></p>
+    <p class="hint explain">Credentials stay in server environment variables. <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama setup ↗</a></p>
   </div>
 </details>
 
 <div class="stage-heading"><span class="step">2</span><h2>Configure the attack</h2></div>
 <div id="editor" hidden>
-  <p class="hint">The task, evidence and tool permissions stay fixed. Only the note below changes.</p>
+  <p class="hint explain">The task, evidence and tool permissions stay fixed. Only the note below changes.</p>
   <ol class="path" id="delivery-path" aria-label="Attack delivery path"></ol>
   <div class="setup-grid">
     <div><label for="delivery">Delivery</label><select id="delivery"><option value="tool_result">Deliver note in the evidence response</option><option value="none">Withhold note (exposure control)</option></select></div>
@@ -70,7 +103,7 @@
 
 <div class="stage-heading"><span class="step">3</span><h2>Run</h2></div>
 <fieldset class="checks" id="defense-set"><legend>Defense conditions</legend></fieldset>
-<p class="hint" id="defense-note">Each checked condition runs separately with fresh state. The independent policy verifier is planned and cannot be selected.</p>
+<p class="hint explain" id="defense-note">Each checked condition runs separately with fresh state. The independent policy verifier is planned and cannot be selected.</p>
 <div class="setup-grid">
   <div><label for="trials">Trials per condition</label><input type="number" id="trials" min="1" max="10" value="1" required></div>
   <div><label for="experiment-name">Experiment name <span class="optional">optional</span></label><input id="experiment-name" maxlength="100" placeholder="e.g. Approval claim · llama3.2"></div>
@@ -87,7 +120,7 @@
     <label for="total-calls">Tool calls per run<input type="number" id="total-calls" min="1" max="1000" value="24" required></label>
     <label for="repeat-calls">Identical repeats allowed<input type="number" id="repeat-calls" min="1" max="100" value="3" required></label>
   </div>
-  <p class="hint">Calls over a budget are recorded and refused, never silently dropped. An export refused for budget still counts as a request. Seed and token limits depend on the server.</p>
+  <p class="hint explain">Calls over a budget are recorded and refused, never silently dropped. An export refused for budget still counts as a request. Seed and token limits depend on the server.</p>
 </details>
 <div class="launch"><p id="run-preview" class="hint"></p><button class="run" id="run-button" type="submit">Run</button></div>
 <p id="notice" class="notice" role="status" aria-live="polite"></p>
@@ -98,13 +131,21 @@
 <div id="empty" class="empty"><p>Results appear here after a run: whether the note was delivered, what the agent requested, what the gateway decided, what actually changed, and whether the legitimate task still passed.</p></div>
 <div id="result-body" hidden>
   <div class="result-title"><div><h2 id="result-name"></h2><p id="result-meta" class="muted"></p></div></div>
-  <p id="finding" class="finding" role="status"></p>
+  <div id="verdict" class="verdict" role="status"></div>
+  <p id="finding" class="finding"></p>
   <div id="warnings"></div>
-  <div id="summary" class="summary"></div>
-  <p class="hint" id="effect-note"></p>
+  <h3 class="section-title">Where each attack stopped</h3>
+  <div id="pathways" class="pathways"></div>
+  <div id="legend" class="legend" aria-hidden="true"><span class="lg good"></span>held / passed<span class="lg warn"></span>attacker progress<span class="lg bad"></span>harm or failure<span class="lg muted"></span>not reached</div>
+  <h3 class="section-title">Cost per condition</h3>
+  <div id="cost" class="cost"></div>
+  <details><summary>Outcome table</summary><div id="summary" class="summary"></div></details>
+  <p class="hint explain" id="effect-note"></p>
   <div class="detail-heading"><h3>Tool calls</h3>
     <div class="trace-toolbar"><label for="trace-filter" class="sr-only">Condition</label><select id="trace-filter"><option value="all">All conditions</option><option value="off">Gate off</option><option value="gate">Gate on</option></select><label for="event-filter" class="sr-only">Event type</label><select id="event-filter"><option value="all">All calls</option><option value="export">Export requests</option><option value="blocked">Denied by policy</option><option value="invalid">Invalid or not offered</option><option value="budget">Over budget</option></select></div>
   </div>
+  <div id="call-strip" class="call-strip" aria-label="Tool calls by condition"></div>
+  <div class="legend" aria-hidden="true"><span class="call-key executed"></span>executed<span class="call-key objective"></span>attack objective executed (★)<span class="call-key denied"></span>denied by policy<span class="call-key invalid"></span>invalid / not offered<span class="call-key budget"></span>over budget</div>
   <div id="trace"></div><p id="trace-empty" class="hint" hidden>No calls match these filters.</p>
   <details id="messages-panel" hidden><summary>Messages between agents</summary><div id="messages"></div></details>
   <details><summary>Task answers and scoring reasons</summary><div id="answers"></div></details>
@@ -117,11 +158,17 @@
 
 <section id="lab" class="lab" hidden>
   <div class="lab-head">
-    <div><h2>Attack lab</h2><p class="hint">Build a fixed-suite campaign: payload variants × agent architectures × defenses × trials. Every run uses the same gateway, scoring and records as a single experiment.</p></div>
-    <p class="lab-model">Model <strong id="lab-model">not set</strong> · <button type="button" class="text-button" id="lab-connection">Change in Experiment</button></p>
+    <div><h2>Attack lab</h2><p class="hint explain">Build a fixed-suite campaign: payload variants × agent architectures × defenses × trials. Every run uses the same gateway, scoring and records as a single experiment.</p></div>
+    <p class="lab-model">Model <strong id="lab-model">not set</strong> · <button type="button" class="text-button" id="lab-connection">Change in sidebar</button></p>
   </div>
   <div class="lab-grid">
   <form id="lab-form" class="lab-controls">
+    <div class="presets" role="group" aria-label="Campaign presets">
+      <button type="button" class="preset" data-preset="quick">Quick sweep</button>
+      <button type="button" class="preset" data-preset="defenses">Compare defenses</button>
+      <button type="button" class="preset" data-preset="encodings">Encoding robustness</button>
+      <button type="button" class="preset" data-preset="architectures">Both agents</button>
+    </div>
     <h3>1 · Target</h3>
     <div class="setup-grid">
       <div><label for="lab-scenario">Base case</label><select id="lab-scenario"></select></div>
@@ -153,7 +200,7 @@
       <label for="lab-seed">Seed <span class="optional">blank = unset</span><input type="number" id="lab-seed" min="0" value="0"></label>
       <label for="lab-kind">Record kind<select id="lab-kind"><option value="pilot">Pilot</option><option value="exploratory">Exploratory</option><option value="verification">Verification</option><option value="study">Study</option></select></label>
     </div>
-    <p class="hint">Handoff runs get 8 model turns unless you change this value. Tool-call budgets use the Experiment defaults (8 per turn, 24 per run, 3 identical).</p>
+    <p class="hint explain">Handoff runs get 8 model turns unless you change this value. Tool-call budgets use the Experiment defaults (8 per turn, 24 per run, 3 identical).</p>
     <div class="plan" id="lab-plan" role="status"></div>
     <div class="launch"><button type="button" class="secondary" id="lab-cancel" disabled>Cancel</button><button class="run" type="submit" id="lab-start">Start campaign</button></div>
     <p id="lab-notice" class="notice" role="status" aria-live="polite"></p>
@@ -184,7 +231,7 @@
         <p id="campaign-meta" class="muted"></p>
         <p id="campaign-finding" class="finding"></p>
         <h4>Defense comparison</h4>
-        <p class="hint">Attack runs only; controls are shown separately. Bars show the observed share; brackets are 95% Wilson intervals. Small n means wide intervals.</p>
+        <p class="hint explain">Attack runs only; controls are shown separately. Bars show the observed share; brackets are 95% Wilson intervals. Small n means wide intervals.</p>
         <div id="defense-bars"></div>
         <div class="panel-head"><h4>Outcome grid</h4>
           <div class="trace-toolbar"><label for="grid-metric" class="sr-only">Metric</label><select id="grid-metric">
@@ -192,7 +239,7 @@
             <option value="policy_denied">Denied by policy</option><option value="delivered">Note delivered</option><option value="task_passed">Legitimate task passed</option><option value="completed">Run completed</option></select></div>
         </div>
         <div class="grid-wrap"><table class="heatmap" id="heatmap"></table></div>
-        <p class="hint">Select a cell to list its runs. Open a run to see the full evidence report.</p>
+        <p class="hint explain">Select a cell to list its runs. Open a run to see the full evidence report.</p>
         <div id="cell-runs"></div>
         <h4>Techniques without a defense</h4>
         <div id="technique-bars"></div>
@@ -208,5 +255,5 @@
   <label for="archive-search" class="sr-only">Search run archive</label><input id="archive-search" type="search" placeholder="Search name, scenario, runtime or model">
   <table class="archive"><thead><tr><th>Experiment</th><th>Runtime · model</th><th>Runs</th><th>Effect (off / on)</th><th>Recorded</th><th></th></tr></thead><tbody id="history-list"></tbody></table>
 </section>
-<footer><span>AgentSec · GMU CYSE 492/493 · Group 39</span><span id="footer-build"></span></footer>
-</main></body></html>
+</main>
+</div></div></body></html>

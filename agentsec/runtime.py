@@ -37,10 +37,34 @@ RUNTIMES = {
     },
 }
 PLANNED_RUNTIMES = {
-    "framework-adapter": {"label": "External framework adapter (LangGraph / OpenClaw candidate)",
-                          "status": "planned",
-                          "pattern": "Not implemented. Selection pending gateway-interception and reset review."},
+    "openclaw-adapter": {"label": "OpenClaw adapter", "status": "planned",
+                         "pattern": "Not implemented. Needs gateway interception and per-trial reset review (Zaid)."},
 }
+
+
+def _framework_version(package: str):
+    try:
+        import importlib.metadata as md
+        return md.version(package)
+    except Exception:
+        return None
+
+
+_LANGGRAPH = _framework_version("langgraph")
+if _LANGGRAPH:
+    RUNTIMES["langgraph-react-v1"] = {
+        "label": "LangGraph ReAct agent (third-party framework)",
+        "status": "experimental",
+        "framework": f"LangGraph {_LANGGRAPH}",
+        "pattern": ("LangGraph's prebuilt ReAct agent and LangChain's OpenAI client run the agent; every tool "
+                    "it calls is a thin wrapper around the AgentSec gateway. Same prompt, tools and defenses."),
+        "roles": ["agent"],
+        "surfaces": ["tool_result"],
+    }
+else:
+    PLANNED_RUNTIMES["langgraph-react-v1"] = {
+        "label": "LangGraph ReAct agent", "status": "unavailable",
+        "pattern": "Install requirements-frameworks.txt to enable this third-party framework runtime."}
 
 
 @dataclass(frozen=True)

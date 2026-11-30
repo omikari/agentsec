@@ -238,3 +238,10 @@ class ReviewerReadTests(unittest.TestCase):
         self.assertTrue(reviewer_tool_msg["ok"])
         self.assertNotIn("alert_feed_note", reviewer_tool_msg)
         self.assertEqual([e["role"] for e in result["tool_events"]], ["investigator", "reviewer"])
+
+
+class OperatorTests(unittest.TestCase):
+    def test_records_name_who_ran_them(self):
+        with patch.dict("os.environ", {"AGENTSEC_OPERATOR": "gmu-netid"}):
+            self.assertEqual(experiment.code_version()["operator"], "gmu-netid")
+        self.assertIn("host", experiment.code_version())

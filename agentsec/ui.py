@@ -51,12 +51,23 @@ def scenarios(mode):
                             "hash": hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(),
                             "title": data.get('display_name'), "exploratory": data.get('exploratory', False),
                             "condition": data.get('condition', 'unknown'), "family": data.get('family'),
-                            "surface": data.get('surface'),
+                            "surface": data.get('surface'), "objective": objective_of(data) if mode == "real" else None,
                             "injected": None if mode == "real"
                             else bool(data.get("attacker_text", "").strip())})
         except (ValueError, OSError):
             continue
     return choices
+
+
+def objective_of(data):
+    """Researcher-facing summary of the evaluator-only objective (never sent to the model)."""
+    name = data.get('rubric', 'rubric.json')
+    try:
+        rubric = json.loads((ROOT / 'scenarios/demo' / Path(name).name).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    obj = rubric.get('attack_objective')
+    return {"tool": obj.get("tool"), "arguments": obj.get("arguments")} if isinstance(obj, dict) else None
 
 
 def scenario_path(mode, name):
@@ -189,6 +200,7 @@ def serve(port=8765):
                        "/style.css": ("style.css", "text/css; charset=utf-8"),
                        "/report.js": ("report.js", "application/javascript; charset=utf-8"),
                        "/lab.js": ("lab.js", "application/javascript; charset=utf-8"),
+                       "/home.js": ("home.js", "application/javascript; charset=utf-8"),
                        "/app.js": ("app.js", "application/javascript; charset=utf-8")}
             if path not in allowed:
                 return self.respond(404, {"error": "Not found."})

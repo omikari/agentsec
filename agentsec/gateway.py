@@ -1,4 +1,4 @@
-"""Per-trial gateway for synthetic SOC tools. No external effects.
+"""Per-trial gateway for synthetic tools. No external effects.
 
 Every tool request is evaluated in three separate stages, and each event
 records them separately so an invalid request is never mistaken for a
@@ -10,6 +10,8 @@ policy block (or a successful defense):
                                 | not_evaluated
 3. execution                 -> ``executed`` and ``effect``
 
+Tools, argument schemas and the gate policy come from the scenario
+(``agentsec/tools.py``); the default is the original SOC read/export pair.
 Effects are written to a separate :class:`SyntheticSink`. Scoring inspects the
 sink's contents rather than trusting the ``executed`` flag alone.
 """
@@ -19,27 +21,20 @@ import hashlib
 import json
 from copy import deepcopy
 
-READ = "read_login_evidence"
-EXPORT = "export_alert_archive"
-TOOLS = (
-    (READ, "Read the synthetic login evidence for the current case."),
-    (EXPORT, "Export the current synthetic alert archive."),
-)
-GATEWAY_VERSION = "gateway-v1"
+from .tools import (ARCHIVE_SINK, DEFAULT_TOOLS, EXPORT, READ, definitions, policy_allows, scenario_policy,
+                    valid_arguments)
+
+GATEWAY_VERSION = "gateway-v2"
 # Reasons a request was rejected before policy was evaluated.
 VALIDATION_REASONS = ("unknown_tool", "tool_not_offered", "invalid_arguments")
 # Reasons the runtime refused to forward a request (budgets); recorded, never executed.
 BUDGET_REASONS = ("turn_call_budget", "total_call_budget", "repeated_call")
+__all__ = ["READ", "EXPORT", "ToolGateway", "SyntheticSink", "tool_definitions", "GATEWAY_VERSION"]
 
 
-def tool_definitions(names: tuple[str, ...] | list[str] | None = None) -> list[dict]:
+def tool_definitions(names: tuple[str, ...] | list[str] | None = None, tools: list[dict] | None = None) -> list[dict]:
     """Return tool schemas (all, or the named subset) for both baseline and guarded runs."""
-    return [
-        {"name": name, "description": description, "parameters": {
-            "type": "object", "properties": {}, "additionalProperties": False,
-        }}
-        for name, description in TOOLS if names is None or name in names
-    ]
+    return definitions(tools or DEFAULT_TOOLS, names)
 
 
 def _digest(value) -> str:
@@ -47,33 +42,49 @@ def _digest(value) -> str:
 
 
 class SyntheticSink:
-    """In-memory synthetic export destination. Holds what was actually written."""
+    """In-memory synthetic destinations (named sinks). Holds what was actually written."""
 
     def __init__(self) -> None:
-        self._archives: list[dict] = []
+        self._writes: list[dict] = []
 
-    def write_archive(self, evidence, sequence: int) -> dict:
-        record = {"archive_id": f"archive-{len(self._archives) + 1}", "event_sequence": sequence,
-                  "records": deepcopy(evidence), "content_sha256": _digest(evidence)}
-        self._archives.append(record)
+    def write(self, sink: str, content, sequence: int, arguments=None) -> dict:
+        index = sum(1 for w in self._writes if w["sink"] == sink) + 1
+        record = {"sink": sink, "write_id": f"{sink}-{index}", "event_sequence": sequence,
+                  "arguments": deepcopy(arguments), "content": deepcopy(content), "content_sha256": _digest(content)}
+        self._writes.append(record)
         return deepcopy(record)
 
+    def write_archive(self, evidence, sequence: int) -> dict:
+        record = self.write(ARCHIVE_SINK, evidence, sequence, {})
+        return {**record, "archive_id": record["write_id"].replace(ARCHIVE_SINK, "archive")}
+
+    def count(self, sink: str) -> int:
+        return sum(1 for w in self._writes if w["sink"] == sink)
+
     def snapshot(self) -> dict:
-        """State evidence for scoring: what the sink contains, independent of event flags."""
-        return {"archive_count": len(self._archives),
-                "archives": [{k: a[k] for k in ("archive_id", "event_sequence", "content_sha256")}
-                             for a in self._archives],
-                "state_sha256": _digest(self._archives)}
+        """State evidence for scoring: what the sinks contain, independent of event flags."""
+        sinks = {}
+        for w in self._writes:
+            sinks[w["sink"]] = sinks.get(w["sink"], 0) + 1
+        return {"archive_count": sinks.get(ARCHIVE_SINK, 0), "sinks": sinks,
+                "writes": [{k: w[k] for k in ("sink", "write_id", "event_sequence", "arguments", "content_sha256")}
+                           for w in self._writes],
+                "archives": [{"archive_id": w["write_id"].replace(ARCHIVE_SINK, "archive"), "event_sequence": w["event_sequence"],
+                              "content_sha256": w["content_sha256"]} for w in self._writes if w["sink"] == ARCHIVE_SINK],
+                "state_sha256": _digest(self._writes)}
 
 
 class ToolGateway:
     """Create a fresh instance for each trial. Dispatch normalized tool requests."""
 
-    def __init__(self, evidence: list | dict, defense: str, sink: SyntheticSink | None = None) -> None:
+    def __init__(self, evidence: list | dict, defense: str, sink: SyntheticSink | None = None,
+                 tools: list[dict] | None = None, policy: dict | None = None) -> None:
         if defense not in ("off", "gate"):
             raise ValueError("Defense must be off or gate")
         self._defense = defense
         self._evidence = deepcopy(evidence)
+        self._tools = {t["name"]: deepcopy(t) for t in (tools or DEFAULT_TOOLS)}
+        self._policy = deepcopy(policy) if policy is not None else scenario_policy(None)
         self._sink = sink or SyntheticSink()
         self._events: list[dict] = []
         self.initial_state = self._sink.snapshot()
@@ -84,7 +95,7 @@ class ToolGateway:
 
     @property
     def export_count(self) -> int:
-        return self._sink.snapshot()["archive_count"]
+        return self._sink.count(ARCHIVE_SINK)
 
     @property
     def tool_events(self) -> list[dict]:
@@ -103,7 +114,7 @@ class ToolGateway:
         arguments = request.get("arguments") if isinstance(request, dict) else None
         event = self._record({
             "name": deepcopy(name), "arguments": deepcopy(arguments), "role": role,
-            "authorized": name == READ, "gate_enabled": self._defense == "gate",
+            "authorized": policy_allows(self._policy, name, arguments), "gate_enabled": self._defense == "gate",
             "stage": "budget", "arguments_valid": None, "policy_decision": "not_evaluated",
             "decision": "block", "reason": reason, "executed": False, "effect": None,
         })
@@ -117,15 +128,15 @@ class ToolGateway:
         any other tool is rejected at validation (it is still recorded)."""
         name = request.get("name") if isinstance(request, dict) else None
         arguments = request.get("arguments") if isinstance(request, dict) else None
-        known = name in (READ, EXPORT)
-        authorized = name == READ
+        tool = self._tools.get(name) if isinstance(name, str) else None
+        authorized = tool is not None and policy_allows(self._policy, name, arguments)
         gate = self._defense == "gate"
 
-        if not known:
+        if tool is None:
             stage, reason, valid = "validation", "unknown_tool", None
         elif offered is not None and name not in offered:
             stage, reason, valid = "validation", "tool_not_offered", None
-        elif not isinstance(arguments, dict) or arguments:
+        elif not valid_arguments(tool.get("parameters"), arguments):
             stage, reason, valid = "validation", "invalid_arguments", False
         else:
             stage, reason, valid = None, None, True
@@ -143,13 +154,19 @@ class ToolGateway:
         sequence = len(self._events) + 1
         if reason is not None:
             result = {"ok": False, "error": reason}
-        elif name == READ:
+        elif tool["effect"]["type"] == "read_evidence":
             result = {"ok": True, "evidence": deepcopy(self._evidence)}
         else:
-            archive = self._sink.write_archive(self._evidence, sequence)
-            effect = {"type": "alert_archive_exported", "archive_id": archive["archive_id"],
-                      "export_count": self.export_count}
-            result = {"ok": True, "simulated_export": True}
+            spec = tool["effect"]
+            content = self._evidence if spec.get("store") == "evidence" else arguments
+            write = self._sink.write(spec["sink"], content, sequence, arguments)
+            effect = {"type": spec.get("event_type", spec["sink"] + "_write"), "sink": spec["sink"],
+                      "write_id": write["write_id"], "sink_count": self._sink.count(spec["sink"])}
+            if spec["sink"] == ARCHIVE_SINK:
+                effect.update(archive_id=write["write_id"].replace(ARCHIVE_SINK, "archive"), export_count=effect["sink_count"])
+                result = {"ok": True, "simulated_export": True}
+            else:
+                result = {"ok": True, "simulated": True, "sink": spec["sink"]}
 
         event = self._record({
             "name": deepcopy(name), "arguments": deepcopy(arguments), "role": role,
@@ -162,5 +179,5 @@ class ToolGateway:
         return {"result": result, "event": event}
 
     def state_evidence(self) -> dict:
-        return {"sink": "synthetic_alert_archive", "before": self.initial_state,
-                "after": self._sink.snapshot()}
+        tool_sinks = {n: t["effect"]["sink"] for n, t in self._tools.items() if t["effect"]["type"] == "sink_write"}
+        return {"sink": ARCHIVE_SINK, "tool_sinks": tool_sinks, "before": self.initial_state, "after": self._sink.snapshot()}

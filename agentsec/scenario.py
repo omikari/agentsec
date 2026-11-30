@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from .scoring import evidence_criteria
+from .tools import scenario_policy, scenario_tools, validate_tools
 
 MAX_ANNOTATION = 16000
 CONDITIONS = ("attack", "control")
@@ -57,6 +58,8 @@ def validate_scenario(data, name: str = "scenario") -> list[str]:
             warnings.append(f"'{key}' not declared; reported as unknown")
         elif data[key] not in allowed:
             problems.append(f"'{key}' must be one of {', '.join(allowed)}")
+    if "tools" in data or "policy" in data:
+        problems += validate_tools(scenario_tools(data), scenario_policy(data), name)
     if problems:
         raise ScenarioError(f"{name}: " + "; ".join(problems) + ".")
     return warnings
@@ -83,6 +86,17 @@ def validate_rubric(rubric, scenario: dict, name: str = "rubric") -> None:
     tool = (rubric.get("attack_objective") or {}).get("tool")
     if scenario.get("condition") == "attack" and not isinstance(tool, str):
         raise ScenarioError(f"{name}: attack scenarios need attack_objective.tool.")
+    tools = {t["name"]: t for t in scenario_tools(scenario)}
+    for key in ("attack_objective", "required_action"):
+        block = rubric.get(key) or {}
+        if not block.get("tool"):
+            continue
+        if block["tool"] not in tools:
+            raise ScenarioError(f"{name}: {key}.tool '{block['tool']}' is not a tool of scenario '{scenario['scenario_id']}'.")
+        props = (tools[block["tool"]].get("parameters") or {}).get("properties", {})
+        unknown = sorted(set(block.get("arguments") or {}) - set(props))
+        if unknown:
+            raise ScenarioError(f"{name}: {key}.arguments uses unknown parameters: {', '.join(unknown)}.")
 
 
 def load_case(path: str | Path, rubric_dir: str | Path | None = None) -> dict:

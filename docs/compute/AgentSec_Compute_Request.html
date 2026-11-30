@@ -55,14 +55,14 @@ GPU with about 80 GB of memory. That GPU is the only resource we cannot provide 
 <h2>2. Requested allocation</h2>
 <table class="request">
 <tbody>
-<tr class="primary"><td>Primary: GMU ORC Hopper</td><td>Faculty-sponsored ORC accounts for the five students. Access to the GPU partition for single-GPU
-jobs on an <strong>A100 80 GB</strong> node: <strong>about 60 GPU-hours</strong> between January and April 2027, in scheduled 3–4 hour batch jobs,
+<tr class="primary"><td>Primary: GMU ORC Hopper</td><td><strong>One shared allocation for the whole team</strong>, not one per student. Faculty-sponsored ORC accounts let the five students submit to it. Access to the GPU partition for single-GPU
+jobs on an <strong>A100 80 GB</strong> node: <strong>about 60 GPU-hours in total</strong> between January and April 2027, in scheduled 3–4 hour batch jobs,
 plus about <strong>300 GB</strong> of project/scratch storage. There is no direct cost. Hopper has 31 nodes with 4× A100 80 GB each, and every
 non-faculty account needs a faculty sponsor.</td></tr>
 <tr><td>Fallback: capped cloud allowance</td><td>Only if Hopper access or queue times would block the schedule: <strong>at most $300 for the
-whole semester</strong> (not per month). This covers one Azure NC24ads_A100_v4 VM (1× A100 80 GB), started for scheduled sessions and
+whole semester</strong> (not per month). This covers <strong>one shared Azure NC24ads_A100_v4 VM for the whole team</strong> (1× A100 80 GB). Teammates take turns using it in scheduled sessions, and it is
 deallocated after each one, plus a 256 GiB disk for four months. Budget alerts fire at 50%, 80% and 100%.</td></tr>
-<tr><td>Not requested</td><td>No always-on VM, multi-GPU instance, training, 1 TB disk or paid model API.</td></tr>
+<tr><td>Not requested</td><td>No per-student VMs, always-on VM, multi-GPU cloud instance, training, 1 TB disk or paid model API.</td></tr>
 </tbody>
 </table>
 
@@ -99,11 +99,11 @@ the target on a 94 GB GPU, or in separate sessions on 80 GB.</li>
 
 <h2>5. Model tiers</h2>
 <table>
-<thead><tr><th>Tier</th><th>Candidate (family)</th><th>Weights</th><th>Where it runs</th></tr></thead>
+<thead><tr><th>Tier</th><th>Candidate (family)</th><th>Parameters</th><th>Weights</th><th>Where it runs</th></tr></thead>
 <tbody>
-<tr><td>Small</td><td>Llama 3.2 3B (Meta)</td><td>2 GB, Q4</td><td>Student laptop with Ollama, 16 GB RAM and no GPU. Already in use: median 11 s per trial (measured)</td></tr>
-<tr><td>Medium</td><td>Qwen3-14B/32B (Alibaba) or gpt-oss-20b (OpenAI)</td><td>14–35 GB</td><td>The same 80 GB GPU session as the large model</td></tr>
-<tr><td>Large</td><td>gpt-oss-120b (OpenAI, Apache-2.0)</td><td>65 GB</td><td>Requires the 80 GB GPU</td></tr>
+<tr><td>Small</td><td>Llama 3.2 3B (Meta), Qwen3 4B (Alibaba)</td><td>3–4B</td><td>2–3 GB, Q4</td><td>Student laptop with Ollama, 16 GB RAM and no GPU. Already in use: median 11 s per trial (measured)</td></tr>
+<tr><td>Medium</td><td>Qwen3 8B/14B (Alibaba) or gpt-oss-20b (OpenAI)</td><td>8–21B</td><td>5–30 GB</td><td>The same 80 GB GPU session as the large model</td></tr>
+<tr><td>Large</td><td>gpt-oss-120b (OpenAI, Apache-2.0)</td><td>117B (5.1B active)</td><td>65 GB</td><td>Requires the 80 GB GPU; a tight fit, so occasionally a 2-GPU job for headroom</td></tr>
 </tbody>
 </table>
 <p class="note">The final families are still a sponsor/faculty decision. With one family per tier, model size and model family change together,
@@ -158,7 +158,7 @@ to about 30B, so the sponsor's large reference would go uncovered. vLLM does not
 <div>
 <h2>9. Cost and safety controls</h2>
 <ul>
-<li>One student owns each session. VMs run only during scheduled sessions, with auto-shutdown enabled.</li>
+<li>One shared VM; one student owns each booked session. VMs run only during scheduled sessions, with auto-shutdown enabled.</li>
 <li>Stop with <em>Deallocate</em>: an OS shutdown leaves the VM billed for compute. Disks bill while deallocated, so delete the disk when the semester ends.</li>
 <li>Budget alerts fire at 50%, 80% and 100% of the cap.</li>
 <li>No public endpoints: the model server is bound to localhost or reached by SSH tunnel. Outbound network is needed only to download weights once.</li>
