@@ -14,6 +14,45 @@ ANSWER = json.loads((ROOT / 'scenarios/demo/answer_correct.json').read_text())
 
 
 class IntegrationTests(unittest.TestCase):
+    def setUp(self):
+        # Never probe a live endpoint from offline tests.
+        patcher = patch('agentsec.experiment.backend_info', return_value={'backend': 'scripted'})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_execution_settings_reach_runtime_and_record(self):
+        with patch('agentsec.model_adapter.ModelAdapter', return_value=FakeAdapter([final(json.dumps(ANSWER))])), \
+             patch('agentsec.agent_loop.run_agent', return_value={'status': 'completed', 'final_answer': ANSWER, 'tool_events': []}) as run:
+            record = ui.execute({'mode': 'real', 'scenario': 'benign.json', 'defense': 'off',
+                                 'model': 'scripted', 'max_steps': 3, 'timeout_s': 20,
+                                 'max_tokens': 128, 'annotation_delivery': 'none'})
+        kwargs = run.call_args.kwargs
+        self.assertEqual({k: kwargs[k] for k in ('max_steps', 'timeout_s', 'annotation_delivery')},
+                         {'max_steps': 3, 'timeout_s': 20, 'annotation_delivery': 'none'})
+        self.assertEqual(kwargs['budget'].describe()['max_tool_calls_total'], 24)
+        self.assertEqual(record['applied_settings']['max_tokens'], 128)
+
+    def test_invalid_execution_settings_rejected_before_model_call(self):
+        base = {'mode': 'real', 'scenario': 'benign.json', 'defense': 'off', 'model': 'scripted'}
+        for invalid in ({'max_steps': True}, {'max_steps': 0}, {'timeout_s': 3601},
+                        {'max_tokens': '512'}, {'annotation_delivery': 'private'}, {'runtime': 'unavailable'},
+                        {'temperature': float('nan')}, {'temperature': True}, {'temperature': 3},
+                        {'seed': -1}, {'seed': True}, {'label': []}):
+            with self.subTest(invalid=invalid), patch('agentsec.model_adapter.ModelAdapter') as adapter:
+                with self.assertRaises(ValueError):
+                    ui.execute({**base, **invalid})
+                adapter.assert_not_called()
+
+    def test_generation_settings_are_applied_to_adapter(self):
+        with patch('agentsec.model_adapter.ModelAdapter', return_value=FakeAdapter([final(json.dumps(ANSWER))])) as adapter:
+            record = ui.execute({'mode': 'real', 'scenario': 'benign.json', 'defense': 'off',
+                                 'model': 'scripted', 'temperature': 0.7, 'seed': None, 'label': ' Trial A '})
+        self.assertEqual(adapter.call_args.args[0].temperature, 0.7)
+        self.assertIsNone(adapter.call_args.args[0].seed)
+        self.assertEqual(record['applied_settings']['temperature'], 0.7)
+        self.assertEqual(record['label'], 'Trial A')
+        self.assertEqual(record['scenario_file'], 'benign.json')
+
     def test_four_conditions_through_ui_with_scripted_adapter(self):
         for scenario in ('benign.json', 'injected.json'):
             for defense in ('off', 'gate'):
@@ -38,6 +77,9 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(saved['untrusted_annotation'], 'new note')
             self.assertEqual(saved['evidence'], json.loads(original)['evidence'])
             self.assertTrue(saved['exploratory'])
+            from hashlib import sha256
+            choice = next(s for s in ui.scenarios('real') if s['file'] == result['file'])
+            self.assertEqual(choice['hash'], sha256(json.dumps(saved, sort_keys=True).encode()).hexdigest())
             self.assertEqual((ROOT / 'scenarios/demo/benign.json').read_bytes(), original)
             with self.assertRaises(ValueError):
                 ui.save_variant({'scenario': '../README.md', 'annotation': ''})

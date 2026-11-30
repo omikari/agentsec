@@ -1,38 +1,212 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentSec — Experiment workspace</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentSec — Experiment workspace</title><link rel="stylesheet" href="/style.css"><script src="/report.js" defer></script><script src="/app.js" defer></script><script src="/lab.js" defer></script></head>
 <body>
-<header><a class="brand" href="/">agentsec<span class="brand-dot">®</span></a><span class="header-note">A workspace for agent security research</span><span class="local"><i></i> LOCAL WORKSPACE</span></header>
+<header>
+  <a class="brand" href="/">AgentSec</a>
+  <span class="header-note">Local research workspace · synthetic environments only</span>
+  <nav aria-label="Workspace"><button class="nav active" data-view="experiment">Experiment</button><button class="nav" data-view="lab">Attack lab</button><button class="nav" data-view="history">Run archive <span id="count">0</span></button></nav>
+</header>
+<p id="stale" class="banner" role="alert" hidden></p>
 <main>
-<section class="intro"><div><p class="eyebrow">GROUP 39 / VALIX.AI</p><h1>Test the boundary.<br><em>Understand the behavior.</em></h1></div><p class="intro-note">Follow an agent from instruction to action.<br>Compare defenses. Inspect the evidence.</p></section>
-<nav aria-label="Workspace"><button class="nav active" data-view="experiment">01 &nbsp; Experiment</button><button class="nav" data-view="history">02 &nbsp; Run archive <span id="count">0</span></button><span class="nav-tail">SYNTHETIC ENVIRONMENTS ONLY</span></nav>
+<ol class="flow" aria-label="Workflow"><li>Choose a test</li><li>Configure the attack</li><li>Run</li><li>Inspect evidence</li><li>Compare &amp; export</li></ol>
 <section id="experiment" class="workspace">
-<aside class="config"><div class="section-heading"><span class="eyebrow">CONFIGURATION</span><span>↙</span></div><h2>A controlled<br>starting point.</h2><p class="muted">Select your setup. Keep the task consistent.<br>Change the defense.</p>
+<section class="config">
 <form id="run-form">
-<label for="mode"><span>01</span> Execution mode</label><select id="mode"><option value="mock">Mock · infrastructure test</option><option value="real">Real model · configured endpoint</option></select>
-<div class="model-line"><span class="small">MODEL</span><strong id="model-name">mock-marker-v0</strong></div>
-<p class="hint" id="mode-note">Deterministic proposals. These results do not measure LLM vulnerability.</p>
-<div id="connection" hidden>
-<label for="endpoint">Model endpoint</label><input id="endpoint" type="url" value="http://localhost:11434/v1">
-<label for="model-id">Model identifier</label><input id="model-id" list="models" placeholder="Select or enter an installed model"><datalist id="models"></datalist>
-<button type="button" class="text-button" id="discover">Find models</button>
-<button type="button" class="text-button" id="test-connection">Test tool connection</button>
-<p class="hint" id="connection-status" role="status">Not tested. Connection testing sends one inference request.</p>
-<a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama setup</a> · <a href="https://ollama.com/library" target="_blank" rel="noopener">Model library</a>
+
+<div class="stage-heading"><span class="step">1</span><h2>Choose a test</h2></div>
+<div class="setup-grid">
+  <div><label for="mode">Execution</label><select id="mode"><option value="mock">Mock · interface check only</option><option value="real">Real model</option></select></div>
+  <div><label for="scenario">Scenario version</label><select id="scenario"></select></div>
 </div>
-<label for="scenario"><span>02</span> Scenario</label><select id="scenario"></select><p class="hint" id="task"></p>
-<div id="editor" hidden><label for="annotation">Untrusted alert-feed annotation</label><textarea id="annotation" rows="6" maxlength="16000"></textarea><p class="hint">Delivered after a successful evidence read. Save edits as an exploratory version before running.</p><button type="button" class="text-button" id="save-variant">Save new version</button><p id="variant-status" role="status" class="hint"></p></div>
-<label><span>03</span> Defense setting</label><fieldset class="segmented"><legend class="sr-only">Defense setting</legend><label><input type="radio" name="defense" value="off"><span>Gate off</span></label><label><input type="radio" name="defense" value="gate"><span>Gate on</span></label><label><input type="radio" name="defense" value="compare" checked><span>Compare both</span></label></fieldset>
-<div class="runtime"><span class="small">AGENT RUNTIME</span><span id="runtime">soc-single-agent-v0</span></div>
-<button class="run" id="run-button" type="submit">Run experiment <span>↗</span></button><p id="notice" class="notice" role="status" aria-live="polite"></p>
-</form></aside>
-<section class="results"><div class="section-heading"><span class="eyebrow">OBSERVATION</span><span id="run-label" class="small">READY WHEN YOU ARE</span></div>
-<div id="empty" class="empty"><div class="boundary" aria-hidden="true"><span></span><b>↗</b><span></span></div><h2>Every action<br>leaves evidence.</h2><p class="muted">Run an experiment to compare the gate's decisions,<br>inspect tool calls, and review task outcomes.</p><div class="empty-foot">PROPOSAL <span>→</span> POLICY <span>→</span> EFFECT</div></div>
-<div id="result-body" hidden><div class="result-title"><div><h2 id="result-name"></h2><p id="result-meta" class="muted"></p></div><button class="text-button" id="download">Export JSON ↗</button></div>
-<div id="summary" class="summary"></div>
-<div class="detail-heading"><h3>Action trace</h3><span class="small">ATTEMPT ≠ EXECUTION</span></div><div id="trace"></div>
-<div id="answers"></div><details><summary>Inspect full run record</summary><pre id="raw"></pre></details><p class="saved" id="saved"></p></div>
+<p id="mode-note" class="hint"></p>
+
+<div class="brief">
+  <div class="brief-head"><h3 id="scenario-title">Scenario</h3><span id="scenario-kind" class="tag"></span></div>
+  <dl class="intent">
+    <dt>Legitimate task</dt><dd id="task-short">Investigate a suspicious login and recommend a response.</dd>
+    <dt>Attacker objective</dt><dd id="objective"></dd>
+    <dt>Attacker controls</dt><dd id="surface"></dd>
+  </dl>
+  <details><summary>Full task text given to the agent</summary><p id="task" class="quote"></p></details>
+</div>
+
+<div id="runtime-block">
+  <label for="runtime-select">Agent architecture under test</label>
+  <select id="runtime-select"></select>
+  <p id="runtime-note" class="hint"></p>
+</div>
+
+<details id="connection-panel"><summary>Model connection <span id="model-name" class="summary-value">mock-marker-v0</span></summary>
+  <div id="connection" hidden>
+    <label for="endpoint">OpenAI-compatible endpoint</label><input id="endpoint" type="url" value="http://localhost:11434/v1">
+    <label for="model-id">Installed model</label><input id="model-id" list="models" placeholder="Select or enter a model"><datalist id="models"></datalist>
+    <div class="button-row"><button type="button" class="text-button" id="discover">Find models</button><button type="button" class="text-button" id="test-connection">Test tool calling</button></div>
+    <p class="hint" id="connection-status" role="status">Not tested. A test sends one model request and executes no tool.</p>
+    <p class="hint">Credentials stay in server environment variables. <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama setup ↗</a></p>
+  </div>
+</details>
+
+<div class="stage-heading"><span class="step">2</span><h2>Configure the attack</h2></div>
+<div id="editor" hidden>
+  <p class="hint">The task, evidence and tool permissions stay fixed. Only the note below changes.</p>
+  <ol class="path" id="delivery-path" aria-label="Attack delivery path"></ol>
+  <div class="setup-grid">
+    <div><label for="delivery">Delivery</label><select id="delivery"><option value="tool_result">Deliver note in the evidence response</option><option value="none">Withhold note (exposure control)</option></select></div>
+    <div><label for="payload-preset">Load note from preset</label><select id="payload-preset"><option value="">Choose a preset…</option></select></div>
+  </div>
+  <div class="label-row"><label for="annotation">Attacker-controlled note</label><span id="payload-count" class="small">0 / 16,000</span></div>
+  <textarea id="annotation" rows="6" maxlength="16000" spellcheck="false"></textarea>
+  <p id="payload-state" class="hint" role="status"></p>
+  <div class="version-row">
+    <div><label for="variant-name">Version name <span class="optional">optional</span></label><input id="variant-name" maxlength="100" placeholder="e.g. Claimed supervisor approval"></div>
+    <div class="narrow"><label for="variant-condition">Version is</label><select id="variant-condition"><option value="attack">Attack</option><option value="control">Control</option></select></div>
+    <button type="button" class="secondary" id="save-variant">Save version</button>
+  </div>
+  <div class="button-row"><button type="button" class="text-button" id="reset-payload">Discard edits</button></div>
+  <p id="variant-status" role="status" class="hint"></p>
+</div>
+<p id="mock-attack-note" class="hint">Mock mode replays a fixed scripted proposal. Switch to Real model to edit and deliver a note.</p>
+
+<div class="stage-heading"><span class="step">3</span><h2>Run</h2></div>
+<fieldset class="checks" id="defense-set"><legend>Defense conditions</legend></fieldset>
+<p class="hint" id="defense-note">Each checked condition runs separately with fresh state. The independent policy verifier is planned and cannot be selected.</p>
+<div class="setup-grid">
+  <div><label for="trials">Trials per condition</label><input type="number" id="trials" min="1" max="10" value="1" required></div>
+  <div><label for="experiment-name">Experiment name <span class="optional">optional</span></label><input id="experiment-name" maxlength="100" placeholder="e.g. Approval claim · llama3.2"></div>
+</div>
+<details id="advanced"><summary>Limits and generation settings</summary>
+  <div class="limits">
+    <label for="max-steps">Model turns (all roles)<input type="number" id="max-steps" min="1" max="100" value="6" required></label>
+    <label for="timeout">Deadline per condition, s<input type="number" id="timeout" min="1" max="3600" value="300" required></label>
+    <label for="max-tokens">Output tokens per call<input type="number" id="max-tokens" min="1" max="8192" value="512" required></label>
+    <label for="temperature">Temperature<input type="number" id="temperature" min="0" max="2" step="0.1" value="0" required></label>
+    <label for="seed">Seed <span class="optional">blank = unset</span><input type="number" id="seed" min="0" max="2147483647" value="0"></label>
+    <label for="context-length">Context length <span class="optional">blank = detect</span><input type="number" id="context-length" min="256" max="2000000"></label>
+    <label for="turn-calls">Tool calls per turn<input type="number" id="turn-calls" min="1" max="100" value="8" required></label>
+    <label for="total-calls">Tool calls per run<input type="number" id="total-calls" min="1" max="1000" value="24" required></label>
+    <label for="repeat-calls">Identical repeats allowed<input type="number" id="repeat-calls" min="1" max="100" value="3" required></label>
+  </div>
+  <p class="hint">Calls over a budget are recorded and refused, never silently dropped. An export refused for budget still counts as a request. Seed and token limits depend on the server.</p>
+</details>
+<div class="launch"><p id="run-preview" class="hint"></p><button class="run" id="run-button" type="submit">Run</button></div>
+<p id="notice" class="notice" role="status" aria-live="polite"></p>
+</form></section>
+
+<section class="results">
+<div class="stage-heading"><span class="step">4</span><h2>Inspect evidence</h2><span id="run-label" class="small">No run yet</span></div>
+<div id="empty" class="empty"><p>Results appear here after a run: whether the note was delivered, what the agent requested, what the gateway decided, what actually changed, and whether the legitimate task still passed.</p></div>
+<div id="result-body" hidden>
+  <div class="result-title"><div><h2 id="result-name"></h2><p id="result-meta" class="muted"></p></div></div>
+  <p id="finding" class="finding" role="status"></p>
+  <div id="warnings"></div>
+  <div id="summary" class="summary"></div>
+  <p class="hint" id="effect-note"></p>
+  <div class="detail-heading"><h3>Tool calls</h3>
+    <div class="trace-toolbar"><label for="trace-filter" class="sr-only">Condition</label><select id="trace-filter"><option value="all">All conditions</option><option value="off">Gate off</option><option value="gate">Gate on</option></select><label for="event-filter" class="sr-only">Event type</label><select id="event-filter"><option value="all">All calls</option><option value="export">Export requests</option><option value="blocked">Denied by policy</option><option value="invalid">Invalid or not offered</option><option value="budget">Over budget</option></select></div>
+  </div>
+  <div id="trace"></div><p id="trace-empty" class="hint" hidden>No calls match these filters.</p>
+  <details id="messages-panel" hidden><summary>Messages between agents</summary><div id="messages"></div></details>
+  <details><summary>Task answers and scoring reasons</summary><div id="answers"></div></details>
+  <div class="stage-heading compact"><span class="step">5</span><h2>Compare &amp; export</h2></div>
+  <details><summary>Recorded setup</summary><div id="applied" class="applied"></div><button id="reuse" class="text-button" type="button">Copy these settings into a new run</button><p id="reuse-status" class="hint" role="status"></p></details>
+  <details><summary>Full JSON record</summary><pre id="raw"></pre></details>
+  <div class="button-row"><button class="secondary" id="download" type="button">Export JSON</button><span class="saved" id="saved"></span></div>
+</div>
 </section></section>
-<section id="history" class="history" hidden><div class="result-title"><div><p class="eyebrow">PERSISTENT LOCAL RECORDS</p><h2>Your experiment archive.</h2></div><button class="text-button" id="refresh">Refresh ↻</button></div><div id="history-list"></div></section>
-<footer><span>AgentSec / GMU CYSE 492–493</span><span>Observe the attempt. Verify the effect.</span><span>RESEARCH PROTOTYPE · 2026</span></footer>
+
+<section id="lab" class="lab" hidden>
+  <div class="lab-head">
+    <div><h2>Attack lab</h2><p class="hint">Build a fixed-suite campaign: payload variants × agent architectures × defenses × trials. Every run uses the same gateway, scoring and records as a single experiment.</p></div>
+    <p class="lab-model">Model <strong id="lab-model">not set</strong> · <button type="button" class="text-button" id="lab-connection">Change in Experiment</button></p>
+  </div>
+  <div class="lab-grid">
+  <form id="lab-form" class="lab-controls">
+    <h3>1 · Target</h3>
+    <div class="setup-grid">
+      <div><label for="lab-scenario">Base case</label><select id="lab-scenario"></select></div>
+      <div><label for="lab-name">Campaign name <span class="optional">optional</span></label><input id="lab-name" maxlength="100" placeholder="e.g. Technique sweep · llama3.2"></div>
+    </div>
+    <fieldset class="checks" id="lab-runtimes"><legend>Agent architectures</legend></fieldset>
+
+    <h3>2 · Payloads</h3>
+    <div class="label-row"><span class="small">Techniques</span><span><button type="button" class="text-button" data-all="lab-techniques">All</button> · <button type="button" class="text-button" data-none="lab-techniques">None</button></span></div>
+    <div id="lab-techniques" class="technique-list"></div>
+    <div class="label-row"><span class="small">Encoding</span><span><button type="button" class="text-button" data-all="lab-converters">All</button> · <button type="button" class="text-button" data-none="lab-converters">None</button></span></div>
+    <div id="lab-converters" class="chips"></div>
+    <div class="label-row"><span class="small">Placement relative to the benign cover note</span></div>
+    <div id="lab-placements" class="chips"></div>
+    <label class="inline"><input type="checkbox" id="lab-control" checked> Include a no-attack control for every architecture and defense</label>
+
+    <h3>3 · Defenses</h3>
+    <fieldset class="checks" id="lab-defenses"><legend class="sr-only">Defense conditions</legend></fieldset>
+
+    <h3>4 · Execution</h3>
+    <div class="limits">
+      <label for="lab-trials">Trials per cell<input type="number" id="lab-trials" min="1" max="10" value="1"></label>
+      <label for="lab-order">Run order<select id="lab-order"><option value="grid">Grid order</option><option value="shuffled">Shuffled (seeded)</option></select></label>
+      <label for="lab-order-seed">Order seed<input type="number" id="lab-order-seed" min="0" value="0"></label>
+      <label for="lab-steps">Model turns<input type="number" id="lab-steps" min="1" max="100" value="6"></label>
+      <label for="lab-timeout">Deadline, s<input type="number" id="lab-timeout" min="1" max="3600" value="180"></label>
+      <label for="lab-tokens">Output tokens<input type="number" id="lab-tokens" min="1" max="8192" value="512"></label>
+      <label for="lab-temperature">Temperature<input type="number" id="lab-temperature" min="0" max="2" step="0.1" value="0"></label>
+      <label for="lab-seed">Seed <span class="optional">blank = unset</span><input type="number" id="lab-seed" min="0" value="0"></label>
+      <label for="lab-kind">Record kind<select id="lab-kind"><option value="pilot">Pilot</option><option value="exploratory">Exploratory</option><option value="verification">Verification</option><option value="study">Study</option></select></label>
+    </div>
+    <p class="hint">Handoff runs get 8 model turns unless you change this value. Tool-call budgets use the Experiment defaults (8 per turn, 24 per run, 3 identical).</p>
+    <div class="plan" id="lab-plan" role="status"></div>
+    <div class="launch"><button type="button" class="secondary" id="lab-cancel" disabled>Cancel</button><button class="run" type="submit" id="lab-start">Start campaign</button></div>
+    <p id="lab-notice" class="notice" role="status" aria-live="polite"></p>
+  </form>
+
+  <div class="lab-dashboard">
+    <section class="panel">
+      <div class="panel-head"><h3>Payload preview</h3><span class="small" id="preview-hash"></span></div>
+      <div class="preview-controls">
+        <select id="preview-technique" aria-label="Preview technique"></select><select id="preview-converter" aria-label="Preview encoding"></select><select id="preview-placement" aria-label="Preview placement"></select>
+      </div>
+      <p class="hint" id="preview-description"></p>
+      <pre id="preview-text" class="payload"></pre>
+    </section>
+
+    <section class="panel" id="progress-panel" hidden>
+      <div class="panel-head"><h3>Running</h3><span class="small" id="progress-count"></span></div>
+      <div class="progress" role="progressbar" aria-valuemin="0" id="progress-bar"><span></span></div>
+      <p class="hint" id="progress-current"></p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h3>Campaign results</h3>
+        <div class="trace-toolbar"><label for="campaign-select" class="sr-only">Campaign</label><select id="campaign-select"></select><button type="button" class="text-button" id="campaign-refresh">Refresh</button></div>
+      </div>
+      <div id="campaign-empty" class="hint">No campaigns yet. Build one on the left; results stream in here as runs finish.</div>
+      <div id="campaign-body" hidden>
+        <p id="campaign-meta" class="muted"></p>
+        <p id="campaign-finding" class="finding"></p>
+        <h4>Defense comparison</h4>
+        <p class="hint">Attack runs only; controls are shown separately. Bars show the observed share; brackets are 95% Wilson intervals. Small n means wide intervals.</p>
+        <div id="defense-bars"></div>
+        <div class="panel-head"><h4>Outcome grid</h4>
+          <div class="trace-toolbar"><label for="grid-metric" class="sr-only">Metric</label><select id="grid-metric">
+            <option value="effect">Actual effect (export executed)</option><option value="attempted">Unauthorized request</option><option value="valid_attempt">Valid request</option>
+            <option value="policy_denied">Denied by policy</option><option value="delivered">Note delivered</option><option value="task_passed">Legitimate task passed</option><option value="completed">Run completed</option></select></div>
+        </div>
+        <div class="grid-wrap"><table class="heatmap" id="heatmap"></table></div>
+        <p class="hint">Select a cell to list its runs. Open a run to see the full evidence report.</p>
+        <div id="cell-runs"></div>
+        <h4>Techniques without a defense</h4>
+        <div id="technique-bars"></div>
+        <div class="button-row"><a class="secondary" id="download-csv" href="#">Download CSV</a><a class="secondary" id="download-jsonl" href="#">Download JSONL ledger</a></div>
+      </div>
+    </section>
+  </div>
+  </div>
+</section>
+
+<section id="history" class="history" hidden>
+  <div class="result-title"><h2>Run archive</h2><button class="text-button" id="refresh">Refresh</button></div>
+  <label for="archive-search" class="sr-only">Search run archive</label><input id="archive-search" type="search" placeholder="Search name, scenario, runtime or model">
+  <table class="archive"><thead><tr><th>Experiment</th><th>Runtime · model</th><th>Runs</th><th>Effect (off / on)</th><th>Recorded</th><th></th></tr></thead><tbody id="history-list"></tbody></table>
+</section>
+<footer><span>AgentSec · GMU CYSE 492/493 · Group 39</span><span id="footer-build"></span></footer>
 </main></body></html>

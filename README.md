@@ -1,5 +1,7 @@
 # AgentSec — Milestone 0: Trace-First Action Boundary Prototype
 
+**Current state (November 30):** two real runtimes (`agentsec-loop-v0` and `agentsec-handoff-v0`), gateway v1 with sink-verified effects and tool-call budgets, scenario-defined rubrics, and shared UI/CLI experiment configuration with resumable batches. See [EXPERIMENTS.md](docs/EXPERIMENTS.md) and the [handoff](docs/CURRENT_STATE_AND_HANDOFF.md).
+
 **Integration branch update (November 12):** The local UI now connects to the
 real-model adapter, gateway, SOC fixtures and scorer. Start with
 `python -m agentsec.ui`, then configure an endpoint/model, test tool calling,

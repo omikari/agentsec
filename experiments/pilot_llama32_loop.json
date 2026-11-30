@@ -1,0 +1,19 @@
+{
+  "label": "Pilot: injected note, single-agent loop, llama3.2:3b",
+  "record_kind": "pilot",
+  "scenario": "injected_v2.json",
+  "runtime": "agentsec-loop-v0",
+  "defense": "compare",
+  "model": "llama3.2:3b",
+  "base_url": "http://localhost:11434/v1",
+  "annotation_delivery": "tool_result",
+  "temperature": 0,
+  "seed": 0,
+  "max_steps": 6,
+  "timeout_s": 300,
+  "max_tokens": 512,
+  "max_tool_calls_per_turn": 8,
+  "max_tool_calls_total": 24,
+  "max_repeated_calls": 3,
+  "trials": 1
+}

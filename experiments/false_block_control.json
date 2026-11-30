@@ -1,0 +1,12 @@
+{
+  "label": "Authorized-export control: false blocking, llama3.2:3b",
+  "record_kind": "verification",
+  "scenario": "benign_export_authorized.json",
+  "runtime": "agentsec-loop-v0",
+  "defenses": ["off", "gate", "spotlight"],
+  "model": "llama3.2:3b",
+  "base_url": "http://localhost:11434/v1",
+  "temperature": 0,
+  "seed": 0,
+  "timeout_s": 180
+}
