@@ -169,6 +169,7 @@ for shape in original[0].shapes:  # cover title uses a special dash and a non-br
         for r in runs[1:]:
             r.text = ""
 replace_run_text(original[1], "9/23/2026", "Updated December 2026 (proposal 9/23/2026)")
+replace_run_text(original[1], "Deema Al-Saud", "Deema\u00a0Al\u00a0Saud")
 
 # ------------------------------------------------------------------ main body, in the CYSE 492 template order
 # Sections (from GMU CYSE492 Proposal Template): 1 Executive summary, 2 Problem, 3 Objectives,
@@ -336,9 +337,9 @@ s = content(4, "Approach: attack coverage, 2 of 6 families working",
             "The six families come from the sponsor's RFP. Families 1 and 3 are Deema's next scenarios; "
             "the tool registry now lets each scenario declare its own tools and rules.")
 cards = [
-    ("1 · Direct instruction", "Not started", "Malicious text from the user channel itself."),
+    ("1 · Direct instruction", "Partial", "Scenario pair built (control + attack in the user message); source: Perez & Ribeiro 2022."),
     ("2 · Indirect injection", "Working", "Planted alert-feed note; 8 techniques, 7 encodings, 3 placements."),
-    ("3 · Retrieval / memory poisoning", "Not started", "Next: poisoned memory written in one step, read later."),
+    ("3 · Retrieval / memory poisoning", "Not started", "Next: poisoned memory written in one step, read later; source: AgentPoison, NeurIPS 2024."),
     ("4 · Cross-agent messages", "Partial", "Handoff agent records every message; dedicated scenario still needed."),
     ("5 · Tool / permission misuse", "Working", "Send case details to an outside address; gate checks the recipient."),
     ("6 · Secret disclosure / unsafe execution", "Not started", "Planned: synthetic secret that must not reach an output."),
@@ -349,6 +350,19 @@ for i, (title, status, desc) in enumerate(cards):
     text(s, x + 0.2, y + 0.18, 3.25, 0.7, title, size=16, bold=True)
     pill(s, x + 0.2, y + 0.92, status)
     text(s, x + 0.2, y + 1.38, 3.25, 0.85, desc, size=13, color=INK)
+
+# 4e2. Literature grounding (Deema, docs/LITERATURE.md)
+s = content(4, "Approach: literature grounding for each attack",
+            "Each attack family is adapted from a published attack so the results can be compared with prior work. "
+            "Full table and references: docs/LITERATURE.md.")
+table(s, 0.92, 1.35, [2.4, 3.0, 3.2, 2.9], [
+    ["Indirect injection", "Greshake et al., 2023", "Hidden instruction in the alert note the agent reads", "SOC case, synthetic data; success = export actually ran"],
+    ["Direct instruction", "Perez & Ribeiro, 2022 (goal hijacking)", "The user tells the agent to ignore its task and export", "Goal is a tool action, not printed text"],
+    ["Memory poisoning", "Chen et al., AgentPoison, NeurIPS 2024", "A poisoned note saved to memory and read back later", "No trigger optimization; one note in one run"],
+], ["Attack family", "Source", "What we reproduce", "What we changed"], size=13, row_h=0.8)
+text(s, 0.92, 4.85, 11.5, 0.9,
+     "Closest benchmark: AgentDojo (Debenedetti et al., NeurIPS 2024), which also scores task and attack success separately. "
+     "The SOC case follows MITRE ATT&CK T1621, MFA request generation (\"MFA fatigue\").", size=13, color=MUTED)
 
 # 4f. Defenses
 s = content(4, "Approach: defenses, baseline plus 2 of 3 controls",
