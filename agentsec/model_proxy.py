@@ -88,6 +88,14 @@ def make_handler(upstream: str, log: ProxyLog, timeout: float = 900.0):
             path = (target.path or "") + self.path
             captured = bytearray()
             status = 502
+            logged = False
+
+            def write_log():
+                log.write({"ts": started, "duration_s": round(time.time() - started, 3),
+                           "method": self.command, "path": self.path, "status": status,
+                           "client": self.client_address[0], "request": _text(body),
+                           "response": _text(bytes(captured))})
+
             try:
                 conn.request(self.command, path, body=body or None, headers=headers)
                 resp = conn.getresponse()
@@ -106,6 +114,10 @@ def make_handler(upstream: str, log: ProxyLog, timeout: float = 900.0):
                         captured.extend(chunk[: MAX_LOGGED_BODY - len(captured)])
                     self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
                     self.wfile.flush()
+                # Log before the final chunk so the entry exists by the time
+                # the client sees the response end (CI raced on this).
+                write_log()
+                logged = True
                 self.wfile.write(b"0\r\n\r\n")
                 self.wfile.flush()
             except (OSError, http.client.HTTPException) as exc:
@@ -113,10 +125,8 @@ def make_handler(upstream: str, log: ProxyLog, timeout: float = 900.0):
                     return self._refuse(502, f"Upstream model server unreachable: {type(exc).__name__}")
             finally:
                 conn.close()
-                log.write({"ts": started, "duration_s": round(time.time() - started, 3),
-                           "method": self.command, "path": self.path, "status": status,
-                           "client": self.client_address[0], "request": _text(body),
-                           "response": _text(bytes(captured))})
+                if not logged:
+                    write_log()
 
         do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = _forward
 
