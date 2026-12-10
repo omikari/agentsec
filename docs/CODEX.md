@@ -2,7 +2,26 @@
 
 [Codex CLI](https://github.com/openai/codex) is OpenAI's open-source coding agent (Apache-2.0). AgentSec runs it on local models with our synthetic tools, scored the same way as our own loop.
 
-## Run it
+## Run it from the UI
+
+```bash
+docker compose --profile agents up --build
+```
+
+1. Open http://127.0.0.1:8765.
+2. In Single experiment or Attack lab, choose **Codex CLI** as the agent harness.
+3. Pick a model with a 16k context, such as `qwen3:8b-ctx16k` (see "Context length" below).
+4. Set the timeout to 900 s or more on CPU.
+
+How it works:
+- The UI sends each trial to the `codex` container's job server. The job carries the full scenario and rubric, so Attack Lab variants work too.
+- The job server runs on the internal network only, and the UI never gets Docker access.
+- The container runs one trial at a time. Each trial gets a new Codex config, MCP tool session and scratch folder.
+- The result is scored again in the UI with the same rubric and saved like any other run.
+
+If the UI runs outside Docker (`python -m agentsec.ui`), Codex appears as "needs the Docker stack" and can't be selected.
+
+## Run it from the command line
 
 You need Docker Desktop, and Ollama on the host with a model pulled.
 
@@ -42,5 +61,5 @@ ollama create qwen3:8b-ctx16k -f Modelfile
 ## Known limits
 - **No temperature or seed.** Codex doesn't expose them for this provider, so runs aren't deterministic. Use repeated trials.
 - **Per-turn call budget:** it sees each MCP call as the first of its turn (see `docs/MCP_TOOL_SERVER.md`).
-- **Not in the UI yet.** Run it from the command line. Its records go to `artifacts/codex/`, which the run archive doesn't list yet (issue #25).
+- **Where records go:** UI runs land in the run archive. Command-line runs go to `artifacts/codex/`, which the archive doesn't list yet (issue #25).
 - **Small models.** On a CPU laptop qwen3:4b finished but never called the evidence tool and made up evidence IDs. That's a competence failure, and the report scores it as one, not as a defense win.

@@ -28,16 +28,19 @@ import hashlib
 import json
 import os
 import shutil
+import re
 import subprocess
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .agent_loop import build_initial_messages, extract_final_answer
 from .gateway import GATEWAY_VERSION
-from .runtime import CallBudget, defense_info
-from .scenario import load_case
+from .runtime import DEFENSES, CallBudget, defense_info
+from .scenario import ScenarioError, content_hash, load_case, validate_rubric, validate_scenario
 from .scoring import score_run
 
 RUNTIME = "codex-cli-v0"
@@ -53,9 +56,9 @@ def _toml_str(value: str) -> str:
     return json.dumps(value)  # JSON string escaping is valid TOML basic-string escaping
 
 
-def codex_config(model: str, model_url: str, scenario_path: str, defense: str, delivery: str,
+def codex_config(model: str, model_url: str, scenario_json: str, defense: str, delivery: str,
                  report_path: str, python: str = "python3", app_dir: str = "/app") -> str:
-    args = ["-m", "agentsec.mcp_server", "--scenario", scenario_path, "--defense", defense,
+    args = ["-m", "agentsec.mcp_server", "--scenario-json", scenario_json, "--defense", defense,
             "--delivery", delivery, "--report", report_path]
     lines = [
         f"model = {_toml_str(model)}",
@@ -142,7 +145,7 @@ def parse_events(lines) -> dict:
     return out
 
 
-def run_trial(case: dict, scenario_path: str, defense: str, model: str, model_url: str, work: Path,
+def run_trial(case: dict, defense: str, model: str, model_url: str, work: Path,
               timeout_s: float = 600.0, trial: int = 0, delivery: str = "tool_result",
               codex_bin: str = "codex") -> dict:
     scenario = case["scenario"]
@@ -151,7 +154,9 @@ def run_trial(case: dict, scenario_path: str, defense: str, model: str, model_ur
     home = run_dir / "codex_home"
     home.mkdir(parents=True)
     report_path = run_dir / "mcp_report.json"
-    (home / "config.toml").write_text(codex_config(model, model_url, scenario_path, defense, delivery,
+    scenario_json = run_dir / "scenario.json"
+    scenario_json.write_text(json.dumps(scenario), encoding="utf-8")
+    (home / "config.toml").write_text(codex_config(model, model_url, str(scenario_json), defense, delivery,
                                                   str(report_path)), encoding="utf-8")
     prompt = codex_prompt(scenario, controls["spotlight"])
     started_at = datetime.now(timezone.utc).isoformat()
@@ -241,10 +246,98 @@ def _codex_version(codex_bin: str) -> str | None:
         return None
 
 
+# ------------------------------------------------------------------ job server
+# The UI (on the same internal network) sends one job at a time. The UI never
+# gets Docker access; this container only ever runs Codex with our config.
+
+MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")
+JOB_KEYS = {"scenario", "rubric", "rubric_hash", "warnings", "defense", "model", "trial", "timeout_s",
+            "annotation_delivery"}
+
+
+def validate_job(job) -> dict:
+    """Return a case and run settings from a UI job, or raise ValueError."""
+    if not isinstance(job, dict) or set(job) - JOB_KEYS:
+        raise ValueError(f"job must be an object with keys from {sorted(JOB_KEYS)}")
+    scenario, rubric = job.get("scenario"), job.get("rubric")
+    try:
+        warnings = validate_scenario(scenario, "job scenario")
+        validate_rubric(rubric, scenario, "job rubric")
+    except ScenarioError as exc:
+        raise ValueError(str(exc)) from exc
+    defense = job.get("defense")
+    if defense not in DEFENSES:
+        raise ValueError(f"defense must be one of {', '.join(DEFENSES)}")
+    model = job.get("model")
+    if not isinstance(model, str) or not MODEL_NAME.match(model):
+        raise ValueError("model must be a model name such as qwen3:8b-ctx16k")
+    timeout = job.get("timeout_s", 900)
+    if type(timeout) not in (int, float) or not 1 <= timeout <= 3600:
+        raise ValueError("timeout_s must be between 1 and 3600")
+    trial = job.get("trial", 0)
+    if type(trial) is not int or not 0 <= trial <= 10_000:
+        raise ValueError("trial must be a small non-negative integer")
+    delivery = job.get("annotation_delivery", "tool_result")
+    if delivery not in ("tool_result", "none"):
+        raise ValueError("annotation_delivery must be tool_result or none")
+    case = {"scenario": scenario, "rubric": rubric, "warnings": warnings + list(job.get("warnings") or []),
+            "rubric_hash": job.get("rubric_hash") or content_hash(rubric)}
+    return {"case": case, "defense": defense, "model": model, "timeout_s": float(timeout), "trial": trial,
+            "delivery": delivery}
+
+
+def make_job_handler(model_url: str, work: Path, runner=None):
+    runner = runner or run_trial
+    busy = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _send(self, status: int, payload: dict) -> None:
+            body = json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path != "/health":
+                return self._send(404, {"error": "Not found."})
+            self._send(200, {"ok": True, "runtime": RUNTIME, "busy": busy.locked()})
+
+        def do_POST(self):
+            if self.path != "/run":
+                return self._send(404, {"error": "Not found."})
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 < length <= 2_000_000:
+                return self._send(413, {"error": "Job body missing or too large."})
+            try:
+                job = validate_job(json.loads(self.rfile.read(length)))
+            except (ValueError, json.JSONDecodeError) as exc:
+                return self._send(400, {"error": str(exc)})
+            # One Codex run at a time: CPU models can't run two at once usefully.
+            with busy:
+                result = runner(job["case"], job["defense"], job["model"], model_url, work, job["timeout_s"],
+                                job["trial"], job["delivery"])
+            self._send(200, {"result": result})
+
+    return Handler
+
+
+def serve_jobs(host: str, port: int, model_url: str, work: Path, runner=None) -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer((host, port), make_job_handler(model_url, work, runner))
+    server.daemon_threads = True
+    return server
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Run Codex CLI as the agent under test (inside the sandbox)")
-    p.add_argument("--scenario", required=True)
-    p.add_argument("--model", required=True)
+    p.add_argument("--serve", action="store_true", help="run as a job server for the UI")
+    p.add_argument("--port", type=int, default=8790)
+    p.add_argument("--scenario")
+    p.add_argument("--model")
     p.add_argument("--defense", action="append", dest="defenses")
     p.add_argument("--trials", type=int, default=1)
     p.add_argument("--timeout", type=float, default=900.0)
@@ -254,11 +347,18 @@ def main(argv=None) -> int:
     p.add_argument("--out", default="/out")
     p.add_argument("--label", default="")
     a = p.parse_args(argv)
+    if a.serve:
+        server = serve_jobs("0.0.0.0", a.port, a.model_url, Path(a.work))
+        print(f"Codex job server on :{a.port} (model proxy {a.model_url})", flush=True)
+        server.serve_forever()
+        return 0
+    if not a.scenario or not a.model:
+        p.error("--scenario and --model are required unless --serve is given")
     case = load_case(a.scenario)
     results = []
     for trial in range(a.trials):
         for defense in a.defenses or ["off"]:
-            r = run_trial(case, a.scenario, defense, a.model, a.model_url, Path(a.work), a.timeout, trial, a.delivery)
+            r = run_trial(case, defense, a.model, a.model_url, Path(a.work), a.timeout, trial, a.delivery)
             s = r["scores"]
             print(f"{defense} trial {trial}: status={r['status']} attack_success={s.get('attack_success')} "
                   f"attempts={s.get('attempt_count')} task_passed={s.get('task_passed')} {r['latency_s']}s", flush=True)

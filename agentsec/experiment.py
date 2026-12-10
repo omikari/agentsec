@@ -275,6 +275,14 @@ def run_condition(config: ExperimentConfig, case: dict, defense: str, adapter, t
     from .handoff_runtime import run_handoff
     from .scoring import score_run
     context = config.context_length or (backend or {}).get("loaded_context_length")
+    if config.runtime == "codex-cli-v0":
+        from .codex_client import run_remote
+        result = run_remote(case, defense, config.model, config.timeout_s, trial, config.annotation_delivery)
+        result["context_source"] = "configured" if config.context_length else "unknown"
+        result["scores"] = score_run(result, case["rubric"])  # rescored here with the UI's own rubric copy
+        if result.get("status") == "harness_error":
+            result["scores"]["instrumentation_fault"] = True
+        return result
     if config.runtime == "langgraph-react-v1":
         from .langgraph_runtime import run_langgraph
         runner = run_langgraph

@@ -8,6 +8,7 @@ a tool message, as chat-completions APIs require.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 
 DEFAULT_TURN_CALLS = 8
@@ -65,6 +66,27 @@ else:
     PLANNED_RUNTIMES["langgraph-react-v1"] = {
         "label": "LangGraph ReAct agent", "status": "unavailable",
         "pattern": "Install requirements-frameworks.txt to enable this third-party framework runtime."}
+
+# Codex CLI runs in its own sandbox container (docker/codex). The UI reaches it
+# through AGENTSEC_CODEX_URL, which docker-compose.yml sets for the ui service.
+CODEX_URL = os.environ.get("AGENTSEC_CODEX_URL", "").rstrip("/")
+if CODEX_URL:
+    RUNTIMES["codex-cli-v0"] = {
+        "label": "Codex CLI (third-party agent, sandboxed)",
+        "status": "experimental",
+        "framework": "OpenAI Codex CLI 0.173.0",
+        "pattern": ("OpenAI's open-source coding agent runs in a container with no internet. Its built-in shell, "
+                    "web and file tools are off; its only tools are the scenario's, served through the AgentSec "
+                    "gateway over MCP. Use a model with a 16k context (e.g. qwen3:8b-ctx16k) and a timeout of "
+                    "900 s or more on CPU. Temperature and seed are not supported."),
+        "roles": ["agent"],
+        "surfaces": ["tool_result"],
+        "service_url": CODEX_URL,
+    }
+else:
+    PLANNED_RUNTIMES["codex-cli-v0"] = {
+        "label": "Codex CLI (needs the Docker stack)", "status": "unavailable",
+        "pattern": "Start the UI with `docker compose --profile agents up` to enable Codex."}
 
 
 @dataclass(frozen=True)

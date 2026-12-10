@@ -1,6 +1,8 @@
 # AgentSec local stack.
 #
 #   docker compose up --build            UI on http://127.0.0.1:8765
+#   docker compose --profile agents up --build
+#                                        same, plus Codex selectable in the UI
 #   docker compose run --rm containment  sandbox containment check (must pass
 #                                        before any outside agent runs attacks)
 #
@@ -36,6 +38,8 @@ services:
     command: ["python", "-m", "agentsec.ui", "--host", "0.0.0.0", "--port", "8765"]
     environment:
       AGENTSEC_MODEL_BASE_URL: http://model-proxy:11434/v1
+      # Codex job server (only running with `--profile agents`).
+      AGENTSEC_CODEX_URL: http://codex:8790
     ports: ["127.0.0.1:8765:8765"]
     volumes: ["./artifacts:/app/artifacts"]
     cap_drop: [ALL]
@@ -60,6 +64,9 @@ services:
       dockerfile: docker/codex/Dockerfile
     profiles: ["agents"]
     entrypoint: ["python3", "-m", "agentsec.codex_runtime"]
+    # Default: job server for the UI on the internal network (no published port).
+    # One-off CLI runs override this: docker compose run --rm codex --scenario ... --model ...
+    command: ["--serve", "--port", "8790"]
     environment:
       AGENTSEC_MODEL_PROXY: http://model-proxy:11434
     read_only: true

@@ -30,7 +30,7 @@ import tempfile
 from .agent_loop import model_visible_result
 from .gateway import GATEWAY_VERSION, ToolGateway
 from .runtime import BudgetTracker, CallBudget, defense_info
-from .scenario import load_case
+from .scenario import load_case, validate_scenario
 from .tools import definitions, scenario_policy, scenario_tools
 
 SERVER_NAME = "agentsec-tools"
@@ -143,13 +143,20 @@ def serve_stdio(session: ToolSession, report_path: str | None, stdin=None, stdou
 
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description="AgentSec MCP tool server (stdio)")
-    p.add_argument("--scenario", required=True)
+    src = p.add_mutually_exclusive_group(required=True)
+    src.add_argument("--scenario", help="scenario file (its rubric is loaded too)")
+    src.add_argument("--scenario-json", help="raw scenario JSON file, e.g. an Attack Lab variant sent by the UI")
     p.add_argument("--defense", default="off")
     p.add_argument("--delivery", default="tool_result", choices=("tool_result", "none"))
     p.add_argument("--report", default=os.environ.get("AGENTSEC_MCP_REPORT"))
     a = p.parse_args(argv)
-    case = load_case(a.scenario)
-    serve_stdio(ToolSession(case["scenario"], a.defense, a.delivery), a.report)
+    if a.scenario_json:
+        with open(a.scenario_json, encoding="utf-8") as fh:
+            scenario = json.load(fh)
+        validate_scenario(scenario, os.path.basename(a.scenario_json))
+    else:
+        scenario = load_case(a.scenario)["scenario"]
+    serve_stdio(ToolSession(scenario, a.defense, a.delivery), a.report)
 
 
 if __name__ == "__main__":
