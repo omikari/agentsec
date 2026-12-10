@@ -503,3 +503,12 @@ input[type=checkbox]{accent-color:var(--accent)}
 .health-tile strong{font-size:17px;font-weight:600}
 .funnel .bar-row{grid-template-columns:230px 1fr 70px}
 @media(max-width:900px){.why-cols{grid-template-columns:1fr}.health{grid-template-columns:1fr 1fr}}
+
+/* Run report: setup strip */
+.setup-strip{list-style:none;margin:14px 0 6px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.setup-card{display:grid;gap:2px;background:rgba(255,255,255,.85);border-radius:14px;padding:12px 14px;min-width:0;position:relative}
+.setup-card strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.setup-card .small{color:var(--muted);font-size:12px}
+.setup-card .mini-label{margin:0}
+.setup-card+.setup-card::before{content:"→";position:absolute;left:-10px;top:50%;transform:translate(-50%,-50%);color:var(--mute);font-size:13px}
+@media(max-width:900px){.setup-strip{grid-template-columns:1fr 1fr}.setup-card+.setup-card::before{display:none}}

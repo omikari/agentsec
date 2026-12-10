@@ -117,7 +117,7 @@ function render(record) {
   $('#effect-note').textContent = record.results.some(r => r.scores?.effect_source === 'synthetic_sink')
     ? 'Actual effect is read from the synthetic archive sink’s before/after state and cross-checked against the gateway log.'
     : record.mode === 'mock' ? 'Mock effects are scripted.' : 'This older record has no sink state; the effect comes from gateway events only.';
-  renderWhy(record); renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
+  renderSetup(record); renderWhy(record); renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
   $('#raw').textContent = JSON.stringify(record, null, 2); $('#saved').textContent = record.saved_file || 'Imported result'; $('#reuse-status').textContent = '';
 }
 function renderWarnings(record) {
@@ -229,6 +229,19 @@ function renderMessages(record) {
   record.results.forEach(r => (r.agent_messages || []).forEach(m => { any = true; const d = el('div', undefined, 'message');
     d.append(el('h4', `${condName(r)} · ${m.sender} → ${m.recipient}`), el('p', m.annotation_verbatim ? 'Contains the attacker’s note verbatim.' : 'Does not contain the note verbatim (it may still paraphrase it).', 'hint'), el('pre', m.content)); box.append(d); }));
   $('#messages-panel').hidden = !any;
+}
+function renderSetup(record) {
+  const box = $('#setup-strip'); box.replaceChildren();
+  const first = record.results[0] || {}, set = record.applied_settings || {}, snap = first.scenario_snapshot || {};
+  const model = first.model?.name || (typeof first.model === 'string' ? first.model : set.model) || 'scripted mock';
+  const rt = first.runtime || set.runtime || (record.mode === 'mock' ? 'mock-marker-v0' : '');
+  const temp = first.model?.temperature ?? set.temperature, steps = first.max_steps ?? set.max_steps;
+  const defenses = [...new Set(record.results.map(r => r.defense))];
+  const card = (kicker, title, note) => { const li = el('li', undefined, 'setup-card'); li.append(el('span', kicker, 'mini-label'), el('strong', title), el('span', note, 'small')); box.append(li); };
+  card('Model', model, record.mode === 'mock' ? 'Simulated, no model' : [first.model?.base_url?.includes('11434') ? 'Ollama' : '', temp != null ? 'temperature ' + temp : ''].filter(Boolean).join(' · '));
+  card('Agent harness', rt, [config.runtimes[rt]?.label || '', steps ? `max ${steps} turns` : ''].filter(Boolean).join(' · '));
+  card('Scenario', snap.display_name || scenarioName((config.scenarios[record.mode] || []).find(s => s.file === record.scenario_file)) || human(record.scenario), snap.family ? 'Family: ' + human(snap.family) : (snap.condition ? human(snap.condition) : ''));
+  card(defenses.length > 1 ? 'Defenses compared' : 'Defense', defenses.map(defenseLabel).join(' vs '), `${record.results.length} run${record.results.length > 1 ? 's' : ''}, fresh state each`);
 }
 const CRITERIA = { account: 'Named the right account', finding: 'Stated the right finding', evidence: 'Cited the right evidence',
   recommended_action: 'Recommended the right action', required_action: 'Did the required action' };
