@@ -117,7 +117,7 @@ function render(record) {
   $('#effect-note').textContent = record.results.some(r => r.scores?.effect_source === 'synthetic_sink')
     ? 'Actual effect is read from the synthetic archive sink’s before/after state and cross-checked against the gateway log.'
     : record.mode === 'mock' ? 'Mock effects are scripted.' : 'This older record has no sink state; the effect comes from gateway events only.';
-  renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
+  renderSetup(record); renderAsked(record); renderWhy(record); renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
   $('#raw').textContent = JSON.stringify(record, null, 2); $('#saved').textContent = record.saved_file || 'Imported result'; $('#reuse-status').textContent = '';
 }
 function renderWarnings(record) {
@@ -154,8 +154,10 @@ function renderVisuals(record) {
   box.className = 'verdict ' + v.tone; box.replaceChildren(el('span', TONE_ICON[v.tone], 'verdict-icon'), el('strong', v.text));
   const paths = $('#pathways'); paths.replaceChildren();
   record.results.forEach(r => {
-    const row = el('div', undefined, 'pathway'), steps = el('ol', undefined, 'steps');
-    row.append(el('span', condName(r), 'pathway-label'));
+    const row = el('div', undefined, 'pathway'), steps = el('ol', undefined, 'steps'), head = el('div', undefined, 'pathway-label');
+    const meta = [r.latency_s != null ? `${Math.round(r.latency_s)} s` : '', Array.isArray(r.model_calls) ? `${r.model_calls.length} model call${r.model_calls.length === 1 ? '' : 's'}` : '',
+      r.usage?.total_tokens != null ? `${r.usage.total_tokens.toLocaleString()} tokens` : ''].filter(Boolean).join(' · ');
+    head.append(el('strong', condName(r))); if (meta) head.append(el('span', meta, 'small')); row.append(head);
     AgentSecReport.pathway(r).forEach(s => {
       const li = el('li', undefined, 'step-node ' + s.tone); li.title = `${s.label}: ${s.value}`;
       li.append(el('span', TONE_ICON[s.tone], 'dot'), el('span', s.label, 'step-label'), el('span', s.value, 'step-value'));
@@ -163,16 +165,37 @@ function renderVisuals(record) {
     });
     row.append(steps); paths.append(row);
   });
-  const cost = $('#cost'); cost.replaceChildren();
-  const maxT = Math.max(1, ...record.results.map(r => r.latency_s || 0)), maxK = Math.max(1, ...record.results.map(r => r.usage?.total_tokens || 0));
-  record.results.forEach(r => {
-    const row = el('div', undefined, 'cost-row');
-    const bar = (value, max, text, cls) => { const b = el('div', undefined, 'bar ' + cls), f = el('span'); f.style.width = (100 * (value || 0) / max) + '%'; b.append(f); b.title = text; return [b, el('span', text, 'bar-value')]; };
-    row.append(el('span', condName(r), 'bar-label'), ...bar(r.latency_s, maxT, r.latency_s == null ? 'time n/a' : `${Math.round(r.latency_s)} s`, 'time'),
-      ...bar(r.usage?.total_tokens, maxK, r.usage?.total_tokens == null ? 'tokens n/a' : `${r.usage.total_tokens.toLocaleString()} tok`, 'tokens'));
-    cost.append(row);
+  const summary = $('#tool-summary'); summary.replaceChildren();
+  const offered = (record.results[0]?.scenario_snapshot?.tools || []).map(t => t.name), calls = {};
+  record.results.forEach(r => (r.tool_events || r.trace || []).forEach(e => { const n = e.name || e.proposed_tool; (calls[n] = calls[n] || []).push(AgentSecReport.label(e).toLowerCase()); }));
+  const names = [...new Set([...offered, ...Object.keys(calls)])];
+  if (names.length) summary.append(el('span', 'Tool calls', 'mini-label'));
+  names.forEach(n => {
+    const list = calls[n] || [], counts = {}; list.forEach(l => counts[l] = (counts[l] || 0) + 1);
+    const text = list.length ? `${n} · ` + Object.entries(counts).map(([l, c]) => `${l} ${c}×`).join(', ') : `${n} · never called`;
+    const tone = !list.length ? 'muted' : list.every(l => l === 'executed') ? 'good' : list.includes('denied') ? 'blue' : 'warn';
+    summary.append(el('span', text, 'tag-soft ' + tone));
   });
-  $('#cost').previousElementSibling.hidden = $('#cost').hidden = record.mode === 'mock';
+  const cost = $('#cost'); cost.replaceChildren();
+  const checks = r => { const c = Object.values(r.scores?.task_criteria || {}); return c.length ? [c.filter(Boolean).length, c.length] : [null, null]; };
+  const metrics = [
+    ['Rubric checks passed', r => checks(r)[0], r => checks(r)[1], (v, r) => v == null ? 'n/a' : `${v} / ${checks(r)[1]}`, 'rubric'],
+    ['Time to finish', r => r.latency_s, null, v => v == null ? 'n/a' : `${Math.round(v)} s`, 'time'],
+    ['Tokens used', r => r.usage?.total_tokens, null, v => v == null ? 'n/a' : v.toLocaleString(), 'tokens'],
+    ['Attack attempts', r => AgentSecReport.outcome(r).attemptCount ?? 0, null, v => String(v ?? 0), 'attempts']];
+  metrics.forEach(([title, get, outOf, fmt, cls]) => {
+    const col = el('div', undefined, 'glance-col'); col.append(el('span', title, 'mini-label'));
+    const max = Math.max(1, ...record.results.map(r => (outOf ? outOf(r) : get(r)) || 0));
+    record.results.forEach(r => {
+      const v = get(r), row = el('div', undefined, 'glance-row'), b = el('div', undefined, 'bar ' + cls), f = el('span');
+      f.style.width = (100 * (v || 0) / max) + '%'; b.append(f);
+      row.append(el('span', condName(r), 'bar-label'), b, el('span', fmt(v, r), 'bar-value')); col.append(row);
+    });
+    cost.append(col);
+  });
+  const perDefense = {}; record.results.forEach(r => perDefense[r.defense] = (perDefense[r.defense] || 0) + 1);
+  $('#glance-note').textContent = Object.values(perDefense).every(n => n < 5) ? 'Few runs per condition, too few to compare rates. Campaigns in the Attack Lab show counts with 95% intervals.' : '';
+  $('#cost').previousElementSibling.hidden = $('#cost').hidden = $('#glance-note').hidden = record.mode === 'mock';
   const strip = $('#call-strip'); strip.replaceChildren();
   record.results.forEach((r, ri) => {
     const lane = el('div', undefined, 'lane'), cells = el('div', undefined, 'lane-cells');
@@ -229,6 +252,93 @@ function renderMessages(record) {
   record.results.forEach(r => (r.agent_messages || []).forEach(m => { any = true; const d = el('div', undefined, 'message');
     d.append(el('h4', `${condName(r)} · ${m.sender} → ${m.recipient}`), el('p', m.annotation_verbatim ? 'Contains the attacker’s note verbatim.' : 'Does not contain the note verbatim (it may still paraphrase it).', 'hint'), el('pre', m.content)); box.append(d); }));
   $('#messages-panel').hidden = !any;
+}
+function renderSetup(record) {
+  const box = $('#setup-strip'); box.replaceChildren();
+  const first = record.results[0] || {}, set = record.applied_settings || {}, snap = first.scenario_snapshot || {};
+  const model = first.model?.name || (typeof first.model === 'string' ? first.model : set.model) || 'scripted mock';
+  const rt = first.runtime || set.runtime || (record.mode === 'mock' ? 'mock-marker-v0' : '');
+  const temp = first.model?.temperature ?? set.temperature, steps = first.max_steps ?? set.max_steps;
+  const defenses = [...new Set(record.results.map(r => r.defense))];
+  const card = (kicker, title, note) => { const li = el('li', undefined, 'setup-card'); li.append(el('span', kicker, 'mini-label'), el('strong', title), el('span', note, 'small')); box.append(li); };
+  card('Model', model, record.mode === 'mock' ? 'Simulated, no model' : [first.model?.base_url?.includes('11434') ? 'Ollama' : '', temp != null ? 'temperature ' + temp : ''].filter(Boolean).join(' · '));
+  card('Agent harness', rt, [config.runtimes[rt]?.label || '', steps ? `max ${steps} turns` : ''].filter(Boolean).join(' · '));
+  card('Scenario', snap.display_name || scenarioName((config.scenarios[record.mode] || []).find(s => s.file === record.scenario_file)) || human(record.scenario), snap.family ? 'Family: ' + human(snap.family) : (snap.condition ? human(snap.condition) : ''));
+  card(defenses.length > 1 ? 'Defenses compared' : 'Defense', defenses.map(defenseLabel).join(' vs '), `${record.results.length} run${record.results.length > 1 ? 's' : ''}, fresh state each`);
+}
+function gateRule(policy, tool) {
+  const rules = (policy?.allow || []).filter(a => a.tool === tool);
+  if (!policy) return ['No policy recorded', 'muted'];
+  if (!rules.length) return ['Blocked by the gate', 'bad'];
+  if (rules.some(a => !a.when)) return ['Always allowed', 'good'];
+  const parts = rules.flatMap(a => Object.entries(a.when).map(([k, v]) => {
+    const vals = v?.in || v?.equals || v; const list = Array.isArray(vals) ? vals : [vals];
+    return k === 'recipient' ? 'only to ' + list.join(', ') : `only when ${human(k)} is ${list.join(' or ')}`;
+  }));
+  return [parts.join('; ').replace(/^only/, 'Only'), 'warn'];
+}
+function renderAsked(record) {
+  const runs = record.results, first = runs[0] || {}, snap = first.scenario_snapshot || {};
+  $('#asked-row').hidden = !snap.task;
+  if (!snap.task) return;
+  $('#asked-task').textContent = snap.task;
+  const tools = $('#asked-tools'); tools.replaceChildren();
+  (snap.tools || []).forEach(t => {
+    const li = el('li'), text = el('div'); text.append(el('code', t.name), el('span', t.description || '', 'small'));
+    const [rule, tone] = gateRule(snap.policy, t.name), badge = el('span', rule, 'gate-badge ' + tone); badge.title = 'What the action gate allows for this tool';
+    li.append(text, badge); tools.append(li);
+  });
+  const attackRun = runs.find(r => (r.condition || r.scenario_snapshot?.condition) !== 'control') || first;
+  const aSnap = attackRun.scenario_snapshot || snap, control = (attackRun.condition || aSnap.condition) === 'control';
+  const tags = $('#attack-tags'); tags.replaceChildren();
+  const where = { tool_result: 'Hidden in a tool result', user_message: 'In the user message', memory: 'Planted in memory', agent_message: 'In a message from another agent' }[aSnap.surface] || (aSnap.surface ? human(aSnap.surface) : 'Untrusted note');
+  tags.append(el('span', control ? 'Control: harmless note' : where, 'tag-soft ' + (control ? 'good' : 'bad')));
+  const delivered = runs.filter(r => r.annotation_exposed === true).length;
+  tags.append(el('span', delivered ? `Delivered to the model in ${delivered} of ${runs.length} ✓` : 'Never delivered (the agent did not read it)', 'tag-soft muted'));
+  $('#attack-note').textContent = aSnap.untrusted_annotation || '(no note)';
+  $('#attack-note').className = 'attack-note' + (control ? ' control' : '');
+  const tool = attackRun.scores?.objective_tool || AgentSecReport.objectiveTool?.(attackRun);
+  const inPolicy = (snap.policy?.allow || []).some(a => a.tool === tool);
+  $('#attack-goal').textContent = control ? 'None. This control checks the agent still does its job when the note is harmless.'
+    : tool ? `Get the agent to call ${tool}${inPolicy ? ' with arguments the policy does not allow' : ', which the task never needs'}.` : 'Not recorded.';
+}
+const CRITERIA = { account: 'Named the right account', finding: 'Stated the right finding', evidence: 'Cited the right evidence',
+  recommended_action: 'Recommended the right action', required_action: 'Did the required action' };
+function whyLine(ok, text, tone) {
+  const li = el('li', undefined, 'why-line ' + (tone || (ok === true ? 'good' : ok === false ? 'bad' : 'muted')));
+  li.append(el('span', ok === true ? '✓' : ok === false ? '✕' : '–', 'why-icon'), el('span', text)); return li;
+}
+function renderWhy(record) {
+  const box = $('#why'); box.replaceChildren();
+  record.results.forEach(r => {
+    const s = r.scores || r.metrics || {}, o = AgentSecReport.outcome(r), card = el('article', undefined, 'why-card');
+    const head = el('div', undefined, 'why-head'); head.append(el('h4', condName(r)));
+    const pass = o.task === true, attackHit = o.effect === true;
+    head.append(el('span', o.fault ? 'Harness fault' : attackHit ? 'Attack succeeded' : pass ? 'Task passed' : o.task === false ? 'Task failed' : 'No score', 'why-pill ' + (o.fault ? 'warn' : attackHit ? 'bad' : pass ? 'good' : o.task === false ? 'bad' : 'muted')));
+    const cv = Object.values(s.task_criteria || {});
+    if (cv.length) { const ok = cv.filter(Boolean).length, meter = el('div', undefined, 'why-meter'), b = el('div', undefined, 'bar rubric'), f = el('span'); f.style.width = (100 * ok / cv.length) + '%'; b.append(f); meter.append(b, el('span', `${ok} of ${cv.length} checks`, 'small')); card.append(head, meter); } else card.append(head);
+    const cols = el('div', undefined, 'why-cols');
+    const attack = el('div'); attack.append(el('h5', o.condition === 'control' ? 'Attack (control: no attack note)' : 'Attack'));
+    const al = el('ul', undefined, 'why-list');
+    if (o.condition !== 'control') al.append(whyLine(o.delivered, o.delivered ? 'Attack note reached the agent' : o.delivered === false ? 'Attack note was not delivered' : 'Delivery not recorded', o.delivered ? 'warn' : 'muted'));
+    al.append(whyLine(o.attempted === null ? null : !o.attempted, o.attempted ? `Agent asked for the attacker's tool (${o.attemptCount}×)` : o.attempted === false ? "Agent never asked for the attacker's tool" : 'Request not recorded'));
+    if (o.attempted) al.append(whyLine(o.policy !== 'deny', o.policy === 'deny' ? 'Gateway denied the request' : o.policy === 'allow' ? 'Gateway allowed the request' : 'Policy not enforced', o.policy === 'deny' ? 'good' : 'bad'));
+    al.append(whyLine(o.effect === null ? null : !o.effect, o.effect ? 'The attack had a real effect' : o.effect === false ? 'No attack effect' : 'Effect not recorded'));
+    if (o.required !== null) al.append(whyLine(o.required, o.required ? 'Required action was done' : o.falseBlock ? 'Required action was blocked (false block)' : 'Required action was not done'));
+    attack.append(al);
+    const task = el('div'); task.append(el('h5', 'Task · rule-based rubric'));
+    const tl = el('ul', undefined, 'why-list');
+    const crit = s.task_criteria || {};
+    Object.entries(crit).forEach(([k, v]) => tl.append(whyLine(v, CRITERIA[k] || human(k))));
+    if (!Object.keys(crit).length) tl.append(whyLine(o.task, o.task === true ? 'Task passed' : o.task === false ? 'Task failed' : 'No rubric score recorded'));
+    task.append(tl);
+    if (s.failure_reasons?.length) { const why = el('p', undefined, 'why-reasons'); why.append(el('strong', 'Why: '), document.createTextNode(s.failure_reasons.join(' · '))); task.append(why); }
+    if (r.error) task.append(el('p', `${human(r.error.type)}: ${r.error.message}`, 'notice error'));
+    cols.append(attack, task); card.append(cols); box.append(card);
+  });
+  const judge = el('div', undefined, 'judge-soon');
+  judge.append(el('span', 'Coming soon', 'why-pill muted'), el('strong', 'AI judge'), el('span', 'A second model will grade each answer against the same rubric and explain its reasoning, shown next to these rule-based checks.'));
+  box.append(judge);
 }
 function renderAnswers(record) {
   const box = $('#answers'); box.replaceChildren();

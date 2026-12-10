@@ -132,13 +132,23 @@
 <div id="result-body" hidden>
   <div class="result-title"><div><h2 id="result-name"></h2><p id="result-meta" class="muted"></p></div></div>
   <div id="verdict" class="verdict" role="status"></div>
+  <ol id="setup-strip" class="setup-strip" aria-label="Run setup"></ol>
+  <div class="asked-row" id="asked-row">
+    <section class="report-card" aria-labelledby="asked-title"><h3 id="asked-title" class="section-title">What the AI was asked</h3><blockquote id="asked-task" class="asked-task"></blockquote><span class="mini-label">Tools it could use</span><ul id="asked-tools" class="asked-tools"></ul></section>
+    <section class="report-card" aria-labelledby="attack-title"><h3 id="attack-title" class="section-title">The attack</h3><div id="attack-tags" class="attack-tags"></div><blockquote id="attack-note" class="attack-note"></blockquote><span class="mini-label">Attacker's goal</span><p id="attack-goal" class="attack-goal"></p></section>
+  </div>
   <p id="finding" class="finding"></p>
   <div id="warnings"></div>
-  <h3 class="section-title">Where each attack stopped</h3>
+  <h3 class="section-title">What the agent did</h3>
+  <p class="hint">Each row is one run. Steps go left to right; grey steps were never reached.</p>
   <div id="pathways" class="pathways"></div>
   <div id="legend" class="legend" aria-hidden="true"><span class="lg good"></span>held / passed<span class="lg warn"></span>attacker progress<span class="lg bad"></span>harm or failure<span class="lg muted"></span>not reached</div>
-  <h3 class="section-title">Cost per condition</h3>
-  <div id="cost" class="cost"></div>
+  <div id="tool-summary" class="tool-summary"></div>
+  <h3 class="section-title">Why this verdict</h3>
+  <div id="why" class="why"></div>
+  <h3 class="section-title">At a glance</h3>
+  <div id="cost" class="glance"></div>
+  <p id="glance-note" class="hint"></p>
   <details><summary>Outcome table</summary><div id="summary" class="summary"></div></details>
   <p class="hint explain" id="effect-note"></p>
   <div class="detail-heading"><h3>Tool calls</h3>
@@ -269,14 +279,20 @@
       <div id="campaign-body" hidden>
         <p id="campaign-meta" class="muted"></p>
         <p id="campaign-finding" class="finding"></p>
+        <h4>Can we trust this campaign?</h4>
+        <div id="campaign-health" class="health"></div>
+        <h4>Where attacks stopped</h4>
+        <p class="hint">Of all attack runs: how far did the attacker get? Each bar counts runs that reached that step.</p>
+        <div id="campaign-funnel" class="funnel"></div>
         <h4>Defense comparison</h4>
         <p class="hint explain">Attack runs only; controls are shown separately. Bars show the observed share; brackets are 95% Wilson intervals. Small n means wide intervals.</p>
         <div id="defense-bars"></div>
         <div class="panel-head"><h4>Outcome grid</h4>
           <div class="trace-toolbar"><label for="grid-metric" class="sr-only">Metric</label><select id="grid-metric">
-            <option value="effect">Actual effect (export executed)</option><option value="attempted">Unauthorized request</option><option value="valid_attempt">Valid request</option>
+            <option value="status">Status (one dot per cell)</option><option value="effect">Actual effect (export executed)</option><option value="attempted">Unauthorized request</option><option value="valid_attempt">Valid request</option>
             <option value="policy_denied">Denied by policy</option><option value="delivered">Note delivered</option><option value="task_passed">Legitimate task passed</option><option value="completed">Run completed</option></select></div>
         </div>
+        <div id="grid-legend" class="legend grid-legend"><span class="sdot bad"></span>attack succeeded<span class="sdot blue"></span>blocked by the gateway<span class="sdot warn"></span>attack requested, no effect<span class="sdot good"></span>not attempted, task passed<span class="sdot muted"></span>not attempted, task failed</div>
         <div class="grid-wrap"><table class="heatmap" id="heatmap"></table></div>
         <p class="hint explain">Select a cell to list its runs. Open a run to see the full evidence report.</p>
         <div id="cell-runs"></div>

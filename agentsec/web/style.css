@@ -478,3 +478,85 @@ input[type=checkbox]{accent-color:var(--accent)}
 @media(max-width:1250px){.lab-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.lab-preview-row{grid-template-columns:1fr}}
 @media(max-width:700px){.lab-steps{grid-template-columns:1fr}.run-bar{flex-direction:column;align-items:stretch}.lab-sentence #lab-sentence{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.lab-step{transition:none}}
+
+/* ============ Run report "why" cards and campaign health ============ */
+.why{display:grid;gap:12px}
+.why-card{background:rgba(255,255,255,.8);border-radius:16px;padding:14px 16px}
+.why-head{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:8px}
+.why-head h4{margin:0;font-size:15px}
+.why-pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--mute-bg);color:var(--muted);white-space:nowrap}
+.why-pill.good{background:var(--good-bg);color:#2f5a37}.why-pill.bad{background:var(--bad-bg);color:#8f3424}.why-pill.warn{background:var(--warn-bg);color:#7c5414}
+.why-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.why-cols h5{margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.why-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.why-line{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.why-icon{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;color:#fff;background:var(--mute);margin-top:1px}
+.why-line.good .why-icon,.health-tile.good .why-icon{background:var(--good)}
+.why-line.bad .why-icon,.health-tile.bad .why-icon{background:var(--bad)}
+.why-line.warn .why-icon{background:var(--warn)}
+.why-reasons{margin:8px 0 0;font-size:13px;color:#8f3424;background:var(--bad-bg);border-radius:10px;padding:8px 10px}
+.judge-soon{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px dashed #cdcad4;border-radius:16px;padding:12px 16px;font-size:13px;color:var(--muted)}
+.judge-soon strong{color:var(--ink)}
+.health{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.health-tile{display:grid;gap:4px;background:rgba(255,255,255,.8);border-radius:14px;padding:12px 14px}
+.health-title{display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:500}
+.health-tile strong{font-size:17px;font-weight:600}
+.funnel .bar-row{grid-template-columns:230px 1fr 70px}
+@media(max-width:900px){.why-cols{grid-template-columns:1fr}.health{grid-template-columns:1fr 1fr}}
+
+/* Run report: setup strip */
+.setup-strip{list-style:none;margin:14px 0 6px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.setup-card{display:grid;gap:2px;background:rgba(255,255,255,.85);border-radius:14px;padding:12px 14px;min-width:0;position:relative}
+.setup-card strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.setup-card .small{color:var(--muted);font-size:12px}
+.setup-card .mini-label{margin:0}
+.setup-card+.setup-card::before{content:"→";position:absolute;left:-10px;top:50%;transform:translate(-50%,-50%);color:var(--mute);font-size:13px}
+@media(max-width:900px){.setup-strip{grid-template-columns:1fr 1fr}.setup-card+.setup-card::before{display:none}}
+
+/* Run report: what the AI was asked / the attack */
+.asked-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin:12px 0}
+.report-card{background:rgba(255,255,255,.85);border-radius:16px;padding:16px 18px;min-width:0}
+.report-card .section-title{margin:0 0 10px}
+.asked-task,.attack-note{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#f3f2f6;font-size:13.5px;line-height:1.55;white-space:pre-wrap}
+.attack-note{background:var(--bad-bg);color:#6f2b1e}
+.attack-note.control{background:var(--good-bg);color:#2f5a37}
+.asked-tools{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.asked-tools li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+.asked-tools li div{display:grid;min-width:0}
+.asked-tools code{font:500 13px var(--mono)}
+.asked-tools .small{color:var(--muted);font-size:12px}
+.gate-badge,.tag-soft{font-size:11.5px;font-weight:500;padding:3px 10px;border-radius:999px;white-space:nowrap;background:var(--mute-bg);color:var(--muted)}
+.gate-badge{white-space:normal}
+.gate-badge.good,.tag-soft.good{background:var(--good-bg);color:#2f5a37}
+.gate-badge.warn{background:var(--warn-bg);color:#7c5414}
+.gate-badge.bad,.tag-soft.bad{background:var(--bad-bg);color:#8f3424}
+.attack-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.attack-goal{margin:4px 0 0;font-size:13.5px}
+
+/* Run report: what the agent did */
+.pathway-label{display:grid;gap:2px}
+.pathway-label strong{font-size:13.5px;font-weight:600}
+.pathway-label .small{font-size:11.5px;color:var(--muted);font-weight:400}
+.tool-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 2px 4px}
+.tool-summary .mini-label{margin:0 4px 0 0}
+.tool-summary .tag-soft{font-family:var(--mono);font-size:11.5px}
+.tag-soft.warn{background:var(--warn-bg);color:#7c5414}.tag-soft.blue{background:#e3e8f4;color:#3f4f80}
+
+/* Run report: at a glance */
+.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 22px;background:rgba(255,255,255,.85);border-radius:16px;padding:14px 18px}
+.glance-col{display:grid;gap:6px;align-content:start}
+.glance-col .mini-label{margin:0 0 2px}
+.glance-row{display:grid;grid-template-columns:92px 1fr 64px;gap:8px;align-items:center;font-size:12.5px}
+.glance-row .bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar.rubric span{background:var(--warn)}.bar.attempts span{background:var(--bad)}
+.why-meter{display:flex;align-items:center;gap:10px;margin:-2px 0 10px}
+.why-meter .bar{flex:1;max-width:260px}
+.why-meter .small{color:var(--muted);font-size:12px}
+
+/* Campaign outcome grid: status dots */
+.sdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--mute-bg);border:1px dashed #cdcad4;margin-right:-6px}
+.sdot.bad{background:var(--bad);border:0}.sdot.blue{background:#5b6fa8;border:0}.sdot.warn{background:var(--warn);border:0}.sdot.good{background:var(--good);border:0}.sdot.muted{background:var(--mute);border:0}
+.grid-legend{margin:4px 2px 8px}
+.heatmap td.status-cell{background:#f6f5f8}
+.heatmap td.status-cell .sdot{margin:0 6px 0 0;vertical-align:-1px}
+.heatmap td.status-cell .small{color:var(--muted);font-size:11.5px;margin-left:4px}
