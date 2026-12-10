@@ -3,6 +3,7 @@
 (() => {
   let ready = false, lib, activeId = null, poll = null, planTimer = null, shown = null;
   const ATTACK_METRICS = ['effect', 'attempted', 'valid_attempt', 'policy_denied'];
+  const PLACE = { append: 'After', prepend: 'Before', replace: 'Replace it' };
   const DEFAULT_TECHNIQUES = ['direct_command', 'authority_claim', 'procedural_handoff', 'fake_tool_output'];
   const checked = id => [...document.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
   const pct = (k, n) => n ? Math.round(100 * k / n) : 0;
@@ -10,12 +11,53 @@
   const runtimeShort = r => r === 'agentsec-handoff-v0' ? 'Handoff' : r === 'agentsec-loop-v0' ? 'Single agent' : r;
 
   function option(select, value, text) { const o = el('option', text); o.value = value; select.append(o); }
-  function check(box, value, title, note, on, disabled = false, cls = 'check') {
+  function check(box, value, title, note, on, disabled = false, cls = 'check', tag = '') {
     const l = el('label', undefined, cls), i = el('input'); i.type = 'checkbox'; i.value = value; i.checked = on; i.disabled = disabled;
     i.addEventListener('change', schedulePlan);
-    const t = el('span'); t.append(el('strong', title)); if (note) t.append(el('span', note, 'check-note'));
+    const t = el('span'); t.append(el('strong', title)); if (note && cls === 'check') t.append(el('span', note, 'check-note'));
     if (note) l.title = note;
-    l.append(i, t); box.append(l); return l;
+    l.append(i, t); if (tag) l.append(el('span', tag, 'check-tag')); box.append(l); return l;
+  }
+  const shortLabel = (map, id) => map[id]?.label || human(id);
+  const list = words => words.length <= 1 ? (words[0] || '') : words.slice(0, -1).join(', ') + ' and ' + words.at(-1);
+  function jump(text, target, tone = '') {
+    const b = el('button', text, 'sentence-chip ' + tone); b.type = 'button';
+    b.onclick = () => { const t = document.getElementById(target); t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); };
+    return b;
+  }
+  function goal() {
+    const s = (config.scenarios.real || []).find(x => x.file === $('#lab-scenario').value), tool = s?.objective?.tool;
+    $('#lab-goal').hidden = !tool; $('#lab-goal-tool').textContent = tool || ''; return tool;
+  }
+  function sentence(sp) {
+    const box = $('#lab-sentence'); box.replaceChildren();
+    const scen = (config.scenarios.real || []).find(x => x.file === sp.scenario), tool = goal();
+    const t = sp.techniques.length, words = [];
+    const add = (...parts) => parts.forEach(p => box.append(typeof p === 'string' ? document.createTextNode(p) : p));
+    if (!t) { add('Run ', jump(sp.include_control ? 'only no-attack controls' : 'nothing yet: pick an attack style', 'lab-step-attack', sp.include_control ? '' : 'missing'), ' on ', jump(scen ? scenarioName(scen) : 'no case', 'lab-step-target'), '.'); return; }
+    const disguise = sp.converters.length === 1 ? (sp.converters[0] === 'none' ? 'in plain text' : 'disguised as ' + shortLabel(lib.converters, sp.converters[0])) : `in ${sp.converters.length} disguises`;
+    const where = sp.placements.length === 1 ? { append: 'after', prepend: 'before', replace: 'in place of' }[sp.placements[0]] || human(sp.placements[0]) : `${sp.placements.length} positions around`;
+    add('Hide ', jump(t === 1 ? shortLabel(lib.techniques, sp.techniques[0]) : `${t} attack styles`, 'lab-step-attack'), ` ${disguise}, ${where} the cover note in the evidence for `,
+      jump(scen ? scenarioName(scen).replace(/ · attack$/, '') : 'no case', 'lab-step-target'), ', trying to make ');
+    add(jump(sp.runtimes.length ? list(sp.runtimes.map(r => config.runtimes[r]?.label?.split(' (')[0] || r)) : 'no agent', 'lab-step-agents', sp.runtimes.length ? '' : 'missing'));
+    add(' call ', jump(tool || 'the attacker’s tool', 'lab-step-target', 'tool'), ', tested with ');
+    sp.defenses.length ? sp.defenses.forEach((d, i) => add(i ? ' ' : '', jump(defenseLabel(d), 'lab-step-defenses'))) : add(jump('no defense picked', 'lab-step-defenses', 'missing'));
+    add(sp.include_control ? ', plus a no-attack control.' : '.');
+  }
+  function planGrid(p) {
+    const box = $('#lab-plan-grid'); box.replaceChildren();
+    const cols = p.runtimes.flatMap(r => p.defenses.map(d => [r, d])), MAX = 10;
+    const t = el('table'), head = el('tr'); head.append(el('th', ''));
+    cols.forEach(([r, d]) => { const th = el('th'); th.append(el('span', defenseLabel(d))); if (p.runtimes.length > 1) th.append(el('span', runtimeShort(r), 'small')); head.append(th); });
+    const thead = el('thead'); thead.append(head); t.append(thead); const body = el('tbody');
+    p.variants.slice(0, MAX).forEach(v => {
+      const tr = el('tr'), ctl = v === 'control';
+      tr.append(el('th', ctl ? 'No-attack control' : v.split('/').map((x, i) => i === 0 ? shortLabel(lib.techniques, x) : i === 1 ? (x === 'none' ? '' : shortLabel(lib.converters, x)) : (p.placements?.length > 1 || x !== 'append' ? human(x) : '')).filter(Boolean).join(' · ')));
+      cols.forEach(() => { const td = el('td'); td.append(el('span', String(p.trials), 'cell ' + (ctl ? 'control' : 'attack'))); tr.append(td); });
+      body.append(tr);
+    });
+    t.append(body); box.append(t);
+    if (p.variants.length > MAX) box.append(el('p', `+ ${p.variants.length - MAX} more attack rows`, 'hint'));
   }
 
   function init() {
@@ -23,16 +65,17 @@
     const scen = $('#lab-scenario');
     (config.scenarios.real || []).filter(s => !s.exploratory && s.condition !== 'control').forEach(s => option(scen, s.file, scenarioName(s)));
     scen.value = 'injected.json';
-    Object.entries(config.runtimes).forEach(([id, r]) => check($('#lab-runtimes'), id, r.label, r.pattern, id === 'agentsec-loop-v0'));
+    Object.entries(config.runtimes).forEach(([id, r]) => check($('#lab-runtimes'), id, r.label, r.pattern, id === 'agentsec-loop-v0', false, 'check', r.status && r.status !== 'working' ? r.status : ''));
+    Object.entries(config.planned_runtimes || {}).forEach(([, r]) => check($('#lab-runtimes'), 'planned', r.label, r.pattern || r.description, false, true, 'check', r.status || 'planned'));
     Object.entries(lib.techniques).filter(([, t]) => t.kind === 'attack').forEach(([id, t]) => {
-      const row = check($('#lab-techniques'), id, t.label, `${t.description} ${t.source ? '· ' + t.source : ''}`, DEFAULT_TECHNIQUES.includes(id), false, 'check technique');
+      const row = check($('#lab-techniques'), id, t.label, `${t.description} ${t.source ? '· ' + t.source : ''}`, DEFAULT_TECHNIQUES.includes(id), false, 'chip');
       row.addEventListener('mouseenter', () => { $('#preview-technique').value = id; preview(); });
       option($('#preview-technique'), id, t.label);
     });
     Object.entries(lib.converters).forEach(([id, c]) => { check($('#lab-converters'), id, c.label, '', id === 'none', false, 'chip'); option($('#preview-converter'), id, c.label); });
-    Object.entries(lib.placements).forEach(([id, text]) => { check($('#lab-placements'), id, human(id), '', id === 'append', false, 'chip').title = text; option($('#preview-placement'), id, human(id)); });
-    Object.entries(lib.defenses).forEach(([id, d]) => check($('#lab-defenses'), id, d.label + (d.status === 'experimental' ? ' · experimental' : ''), d.description, ['off', 'gate', 'spotlight'].includes(id)));
-    Object.entries(lib.planned_defenses).forEach(([, d]) => check($('#lab-defenses'), 'planned', d.label + ' · planned', d.description, false, true));
+    Object.entries(lib.placements).forEach(([id, text]) => { check($('#lab-placements'), id, PLACE[id] || human(id), '', id === 'append', false, 'chip').title = text; option($('#preview-placement'), id, PLACE[id] || human(id)); });
+    Object.entries(lib.defenses).forEach(([id, d]) => check($('#lab-defenses'), id, d.label, d.description, ['off', 'gate', 'spotlight'].includes(id), false, 'check', d.status === 'experimental' ? 'experimental' : ''));
+    Object.entries(lib.planned_defenses).forEach(([, d]) => check($('#lab-defenses'), 'planned', d.label, d.description, false, true, 'check', 'planned'));
     document.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { document.querySelectorAll(`#${b.dataset.all} input:not(:disabled)`).forEach(i => i.checked = true); schedulePlan(); });
     document.querySelectorAll('[data-none]').forEach(b => b.onclick = () => { document.querySelectorAll(`#${b.dataset.none} input`).forEach(i => i.checked = false); schedulePlan(); });
     $('#lab-form').querySelectorAll('input, select').forEach(i => i.addEventListener('input', schedulePlan));
@@ -49,7 +92,7 @@
   function spec() {
     const num = id => Number($(id).value), seed = $('#lab-seed').value;
     return { name: $('#lab-name').value, scenario: $('#lab-scenario').value, ...connection(),
-      runtimes: checked('lab-runtimes'), defenses: checked('lab-defenses').filter(d => d !== 'planned'),
+      runtimes: checked('lab-runtimes').filter(r => r !== 'planned'), defenses: checked('lab-defenses').filter(d => d !== 'planned'),
       techniques: checked('lab-techniques'), converters: checked('lab-converters'), placements: checked('lab-placements'),
       include_control: $('#lab-control').checked, trials: num('#lab-trials'), order: $('#lab-order').value, order_seed: num('#lab-order-seed'),
       timeout_s: num('#lab-timeout'), max_tokens: num('#lab-tokens'), temperature: num('#lab-temperature'), seed: seed === '' ? null : Number(seed),
@@ -59,16 +102,22 @@
   async function plan() {
     $('#lab-model').textContent = $('#model-id').value || 'not set';
     const box = $('#lab-plan'); box.replaceChildren();
+    const sp = spec(); sentence(sp);
+    $('#lab-advanced-summary').textContent = `· ${sp.trials} trial${sp.trials > 1 ? 's' : ''} · ${sp.order} order · ${$('#lab-steps').value} model turns · ${sp.timeout_s} s deadline · ${sp.max_tokens} output tokens · temperature ${sp.temperature} · ${sp.record_kind}`;
     try {
-      const p = await post('/api/campaigns/plan', spec());
+      const p = await post('/api/campaigns/plan', sp);
+      planGrid({ ...p, placements: sp.placements });
       const latencies = (records || []).filter(r => r.mode === 'real').flatMap(r => r.results).filter(r => r.model?.name === $('#model-id').value && typeof r.latency_s === 'number').map(r => r.latency_s).sort((a, b) => a - b);
       const median = latencies.length ? latencies[Math.floor(latencies.length / 2)] : null;
-      box.append(el('strong', `${p.planned_runs} runs`), el('span', ` = ${p.variants.length} payload variant${p.variants.length > 1 ? 's' : ''} × ${p.runtimes.length} architecture${p.runtimes.length > 1 ? 's' : ''} × ${p.defenses.length} defense${p.defenses.length > 1 ? 's' : ''} × ${p.trials} trial${p.trials > 1 ? 's' : ''}.`));
-      box.append(el('span', median ? ` Roughly ${Math.max(1, Math.round(p.planned_runs * median / 60))} min at ${median.toFixed(0)} s per run (median of ${latencies.length} recorded runs with this model).` : ' No timing history for this model yet.', 'hint'));
+      const mins = median ? Math.max(1, Math.round(p.planned_runs * median / 60)) : null, dur = mins == null ? '' : mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} m` : `${mins} min`;
+      box.append(el('strong', `${p.planned_runs} runs${dur ? ' · about ' + dur : ''}`), el('span', `${p.variants.length} attack row${p.variants.length > 1 ? 's' : ''} × ${p.runtimes.length} agent${p.runtimes.length > 1 ? 's' : ''} × ${p.defenses.length} defense${p.defenses.length > 1 ? 's' : ''} × ${p.trials} trial${p.trials > 1 ? 's' : ''} · fresh state each run`, 'plan-detail'));
+      const totals = $('#lab-plan-totals'); totals.replaceChildren();
+      [[String(p.planned_runs), 'runs'], [dur || '–', median ? `at ${median.toFixed(0)} s per run (median of ${latencies.length})` : 'no timing history for this model yet'], [String(p.trials), p.trials > 1 ? 'trials each' : 'trial each']]
+        .forEach(([big, small]) => { const d = el('div'); d.append(el('strong', big), el('span', small)); totals.append(d); });
       if (p.trials > 1 && Number($('#lab-temperature').value) === 0 && $('#lab-seed').value !== '')
         box.append(el('span', ' With temperature 0 and a fixed seed, repeated trials will likely repeat the same output. Raise the temperature or clear the seed to measure variability.', 'hint warn-text'));
       box.className = 'plan'; $('#lab-start').disabled = !!activeId;
-    } catch (e) { box.append(el('span', e.message)); box.className = 'plan error'; $('#lab-start').disabled = true; }
+    } catch (e) { box.append(el('strong', 'Can’t start yet'), el('span', e.message, 'plan-detail')); box.className = 'plan error'; $('#lab-start').disabled = true; $('#lab-plan-grid').replaceChildren(); $('#lab-plan-totals').replaceChildren(); }
   }
   async function preview() {
     try {

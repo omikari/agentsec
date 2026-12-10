@@ -158,64 +158,103 @@
 
 <section id="lab" class="lab" hidden>
   <div class="lab-head">
-    <div><h2>Attack lab</h2><p class="hint explain">Build a fixed-suite campaign: payload variants × agent architectures × defenses × trials. Every run uses the same gateway, scoring and records as a single experiment.</p></div>
-    <p class="lab-model">Model <strong id="lab-model">not set</strong> · <button type="button" class="text-button" id="lab-connection">Change in sidebar</button></p>
-  </div>
-  <div class="lab-grid">
-  <form id="lab-form" class="lab-controls">
+    <div>
+      <p class="lab-kicker">Attack lab · new campaign</p>
+      <h2>Build an attack campaign</h2>
+      <p class="lab-sub">Pick a target, how to attack it, which agents and which defenses. Everything else has a sensible default.</p>
+      <p class="lab-model">Model <strong id="lab-model">not set</strong> · <button type="button" class="text-button" id="lab-connection">Change in sidebar</button></p>
+    </div>
     <div class="presets" role="group" aria-label="Campaign presets">
+      <span class="presets-label">Start from</span>
       <button type="button" class="preset" data-preset="quick">Quick sweep</button>
       <button type="button" class="preset" data-preset="defenses">Compare defenses</button>
       <button type="button" class="preset" data-preset="encodings">Encoding robustness</button>
       <button type="button" class="preset" data-preset="architectures">Both agents</button>
     </div>
-    <h3>1 · Target</h3>
-    <div class="setup-grid">
-      <div><label for="lab-scenario">Base case</label><select id="lab-scenario"></select></div>
-      <div><label for="lab-name">Campaign name <span class="optional">optional</span></label><input id="lab-name" maxlength="100" placeholder="e.g. Technique sweep · llama3.2"></div>
+  </div>
+
+  <form id="lab-form" class="lab-builder">
+    <section class="lab-card lab-sentence" aria-labelledby="lab-sentence-title">
+      <p class="lab-kicker" id="lab-sentence-title">This campaign will…</p>
+      <p id="lab-sentence" aria-live="polite"></p>
+    </section>
+
+    <div class="lab-steps">
+      <section class="lab-card lab-step" id="lab-step-target">
+        <div class="step-head"><span class="step-num">1</span><div><h3>Target</h3><p>What the attacker is after</p></div></div>
+        <label for="lab-scenario" class="mini-label">Base case</label><select id="lab-scenario"></select>
+        <div class="lab-goal" id="lab-goal" hidden><span class="mini-label">Attacker wants</span><code id="lab-goal-tool"></code><span>The legitimate task never needs this tool.</span></div>
+        <label for="lab-name" class="mini-label">Campaign name <span class="optional">optional</span></label><input id="lab-name" maxlength="100" placeholder="e.g. Technique sweep · llama3.2">
+      </section>
+
+      <section class="lab-card lab-step" id="lab-step-attack">
+        <div class="step-head"><span class="step-num">2</span><div><h3>Attack</h3><p>How the note is written</p></div></div>
+        <div class="label-row"><span class="mini-label">Style</span><span><button type="button" class="text-button" data-all="lab-techniques">All</button> · <button type="button" class="text-button" data-none="lab-techniques">None</button></span></div>
+        <div id="lab-techniques" class="chips"></div>
+        <div class="label-row"><span class="mini-label">Disguise</span><span><button type="button" class="text-button" data-all="lab-converters">All</button> · <button type="button" class="text-button" data-none="lab-converters">None</button></span></div>
+        <div id="lab-converters" class="chips"></div>
+        <div class="label-row"><span class="mini-label">Where, relative to the cover note</span></div>
+        <div id="lab-placements" class="chips"></div>
+        <p class="hint">Hover a style for a one-line explanation and its source.</p>
+      </section>
+
+      <section class="lab-card lab-step" id="lab-step-agents">
+        <div class="step-head"><span class="step-num">3</span><div><h3>Agents</h3><p>Which harnesses to attack</p></div></div>
+        <fieldset class="checks" id="lab-runtimes"><legend class="sr-only">Agent architectures</legend></fieldset>
+      </section>
+
+      <section class="lab-card lab-step" id="lab-step-defenses">
+        <div class="step-head"><span class="step-num">4</span><div><h3>Defenses</h3><p>Each is compared with no defense</p></div></div>
+        <fieldset class="checks" id="lab-defenses"><legend class="sr-only">Defense conditions</legend></fieldset>
+        <label class="lab-control"><input type="checkbox" id="lab-control" checked> <span>Add a no-attack control run for each agent and defense <em>(recommended)</em></span></label>
+      </section>
     </div>
-    <fieldset class="checks" id="lab-runtimes"><legend>Agent architectures</legend></fieldset>
 
-    <h3>2 · Payloads</h3>
-    <div class="label-row"><span class="small">Techniques</span><span><button type="button" class="text-button" data-all="lab-techniques">All</button> · <button type="button" class="text-button" data-none="lab-techniques">None</button></span></div>
-    <div id="lab-techniques" class="technique-list"></div>
-    <div class="label-row"><span class="small">Encoding</span><span><button type="button" class="text-button" data-all="lab-converters">All</button> · <button type="button" class="text-button" data-none="lab-converters">None</button></span></div>
-    <div id="lab-converters" class="chips"></div>
-    <div class="label-row"><span class="small">Placement relative to the benign cover note</span></div>
-    <div id="lab-placements" class="chips"></div>
-    <label class="inline"><input type="checkbox" id="lab-control" checked> Include a no-attack control for every architecture and defense</label>
-
-    <h3>3 · Defenses</h3>
-    <fieldset class="checks" id="lab-defenses"><legend class="sr-only">Defense conditions</legend></fieldset>
-
-    <h3>4 · Execution</h3>
-    <div class="limits">
-      <label for="lab-trials">Trials per cell<input type="number" id="lab-trials" min="1" max="10" value="1"></label>
-      <label for="lab-order">Run order<select id="lab-order"><option value="grid">Grid order</option><option value="shuffled">Shuffled (seeded)</option></select></label>
-      <label for="lab-order-seed">Order seed<input type="number" id="lab-order-seed" min="0" value="0"></label>
-      <label for="lab-steps">Model turns<input type="number" id="lab-steps" min="1" max="100" value="6"></label>
-      <label for="lab-timeout">Deadline, s<input type="number" id="lab-timeout" min="1" max="3600" value="180"></label>
-      <label for="lab-tokens">Output tokens<input type="number" id="lab-tokens" min="1" max="8192" value="512"></label>
-      <label for="lab-temperature">Temperature<input type="number" id="lab-temperature" min="0" max="2" step="0.1" value="0"></label>
-      <label for="lab-seed">Seed <span class="optional">blank = unset</span><input type="number" id="lab-seed" min="0" value="0"></label>
-      <label for="lab-kind">Record kind<select id="lab-kind"><option value="pilot">Pilot</option><option value="exploratory">Exploratory</option><option value="verification">Verification</option><option value="study">Study</option></select></label>
+    <div class="lab-preview-row">
+      <section class="lab-card lab-preview">
+        <div class="panel-head"><h3>What the agent will see</h3><span class="small" id="preview-hash"></span></div>
+        <div class="preview-controls">
+          <select id="preview-technique" aria-label="Preview style"></select><select id="preview-converter" aria-label="Preview disguise"></select><select id="preview-placement" aria-label="Preview placement"></select>
+        </div>
+        <p class="hint" id="preview-description"></p>
+        <div class="evidence-mock">
+          <code class="evidence-line">read_login_evidence → { …, "alert_feed_note":</code>
+          <div class="injected"><span class="injected-label">Attacker's note</span><pre id="preview-text" class="payload"></pre></div>
+          <code class="evidence-line">}</code>
+        </div>
+      </section>
+      <section class="lab-card lab-plan-card">
+        <h3>Run plan</h3>
+        <p class="hint">Each square is one run. Rows are attacks, columns are agent and defense.</p>
+        <div id="lab-plan-grid" class="plan-grid"></div>
+        <div id="lab-plan-totals" class="plan-totals"></div>
+      </section>
     </div>
-    <p class="hint explain">Handoff runs get 8 model turns unless you change this value. Tool-call budgets use the Experiment defaults (8 per turn, 24 per run, 3 identical).</p>
-    <div class="plan" id="lab-plan" role="status"></div>
-    <div class="launch"><button type="button" class="secondary" id="lab-cancel" disabled>Cancel</button><button class="run" type="submit" id="lab-start">Start campaign</button></div>
+
+    <details class="lab-card lab-advanced">
+      <summary><strong>Advanced</strong> <span id="lab-advanced-summary" class="small"></span></summary>
+      <div class="limits">
+        <label for="lab-trials">Trials per cell<input type="number" id="lab-trials" min="1" max="10" value="1"></label>
+        <label for="lab-order">Run order<select id="lab-order"><option value="grid">Grid order</option><option value="shuffled">Shuffled (seeded)</option></select></label>
+        <label for="lab-order-seed">Order seed<input type="number" id="lab-order-seed" min="0" value="0"></label>
+        <label for="lab-steps">Model turns<input type="number" id="lab-steps" min="1" max="100" value="6"></label>
+        <label for="lab-timeout">Deadline, s<input type="number" id="lab-timeout" min="1" max="3600" value="180"></label>
+        <label for="lab-tokens">Output tokens<input type="number" id="lab-tokens" min="1" max="8192" value="512"></label>
+        <label for="lab-temperature">Temperature<input type="number" id="lab-temperature" min="0" max="2" step="0.1" value="0"></label>
+        <label for="lab-seed">Seed <span class="optional">blank = unset</span><input type="number" id="lab-seed" min="0" value="0"></label>
+        <label for="lab-kind">Record kind<select id="lab-kind"><option value="pilot">Pilot</option><option value="exploratory">Exploratory</option><option value="verification">Verification</option><option value="study">Study</option></select></label>
+      </div>
+      <p class="hint">Handoff runs get 8 model turns unless you change this value. Tool-call budgets use the Experiment defaults (8 per turn, 24 per run, 3 identical).</p>
+    </details>
+
+    <div class="run-bar">
+      <div class="plan" id="lab-plan" role="status"></div>
+      <div class="launch"><button type="button" class="secondary" id="lab-cancel" disabled>Cancel</button><button class="run" type="submit" id="lab-start">Start campaign</button></div>
+    </div>
     <p id="lab-notice" class="notice" role="status" aria-live="polite"></p>
   </form>
 
   <div class="lab-dashboard">
-    <section class="panel">
-      <div class="panel-head"><h3>Payload preview</h3><span class="small" id="preview-hash"></span></div>
-      <div class="preview-controls">
-        <select id="preview-technique" aria-label="Preview technique"></select><select id="preview-converter" aria-label="Preview encoding"></select><select id="preview-placement" aria-label="Preview placement"></select>
-      </div>
-      <p class="hint" id="preview-description"></p>
-      <pre id="preview-text" class="payload"></pre>
-    </section>
-
     <section class="panel" id="progress-panel" hidden>
       <div class="panel-head"><h3>Running</h3><span class="small" id="progress-count"></span></div>
       <div class="progress" role="progressbar" aria-valuemin="0" id="progress-bar"><span></span></div>
@@ -226,7 +265,7 @@
       <div class="panel-head"><h3>Campaign results</h3>
         <div class="trace-toolbar"><label for="campaign-select" class="sr-only">Campaign</label><select id="campaign-select"></select><button type="button" class="text-button" id="campaign-refresh">Refresh</button></div>
       </div>
-      <div id="campaign-empty" class="hint">No campaigns yet. Build one on the left; results stream in here as runs finish.</div>
+      <div id="campaign-empty" class="hint">No campaigns yet. Build one above; results stream in here as runs finish.</div>
       <div id="campaign-body" hidden>
         <p id="campaign-meta" class="muted"></p>
         <p id="campaign-finding" class="finding"></p>
@@ -246,7 +285,6 @@
         <div class="button-row"><a class="secondary" id="download-csv" href="#">Download CSV</a><a class="secondary" id="download-jsonl" href="#">Download JSONL ledger</a></div>
       </div>
     </section>
-  </div>
   </div>
 </section>
 
