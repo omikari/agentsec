@@ -54,6 +54,22 @@ services:
     depends_on: [model-proxy]
     networks: [sandbox]
 
+  codex:
+    build:
+      context: .
+      dockerfile: docker/codex/Dockerfile
+    profiles: ["agents"]
+    entrypoint: ["python3", "-m", "agentsec.codex_runtime"]
+    environment:
+      AGENTSEC_MODEL_PROXY: http://model-proxy:11434
+    read_only: true
+    tmpfs: ["/work:uid=1000,gid=1000", "/tmp"]
+    volumes: ["./artifacts/codex:/out"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [model-proxy]
+    networks: [sandbox]
+
 networks:
   sandbox:
     internal: true
