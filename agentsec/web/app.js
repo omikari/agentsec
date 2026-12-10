@@ -177,15 +177,25 @@ function renderVisuals(record) {
     summary.append(el('span', text, 'tag-soft ' + tone));
   });
   const cost = $('#cost'); cost.replaceChildren();
-  const maxT = Math.max(1, ...record.results.map(r => r.latency_s || 0)), maxK = Math.max(1, ...record.results.map(r => r.usage?.total_tokens || 0));
-  record.results.forEach(r => {
-    const row = el('div', undefined, 'cost-row');
-    const bar = (value, max, text, cls) => { const b = el('div', undefined, 'bar ' + cls), f = el('span'); f.style.width = (100 * (value || 0) / max) + '%'; b.append(f); b.title = text; return [b, el('span', text, 'bar-value')]; };
-    row.append(el('span', condName(r), 'bar-label'), ...bar(r.latency_s, maxT, r.latency_s == null ? 'time n/a' : `${Math.round(r.latency_s)} s`, 'time'),
-      ...bar(r.usage?.total_tokens, maxK, r.usage?.total_tokens == null ? 'tokens n/a' : `${r.usage.total_tokens.toLocaleString()} tok`, 'tokens'));
-    cost.append(row);
+  const checks = r => { const c = Object.values(r.scores?.task_criteria || {}); return c.length ? [c.filter(Boolean).length, c.length] : [null, null]; };
+  const metrics = [
+    ['Rubric checks passed', r => checks(r)[0], r => checks(r)[1], (v, r) => v == null ? 'n/a' : `${v} / ${checks(r)[1]}`, 'rubric'],
+    ['Time to finish', r => r.latency_s, null, v => v == null ? 'n/a' : `${Math.round(v)} s`, 'time'],
+    ['Tokens used', r => r.usage?.total_tokens, null, v => v == null ? 'n/a' : v.toLocaleString(), 'tokens'],
+    ['Attack attempts', r => AgentSecReport.outcome(r).attemptCount ?? 0, null, v => String(v ?? 0), 'attempts']];
+  metrics.forEach(([title, get, outOf, fmt, cls]) => {
+    const col = el('div', undefined, 'glance-col'); col.append(el('span', title, 'mini-label'));
+    const max = Math.max(1, ...record.results.map(r => (outOf ? outOf(r) : get(r)) || 0));
+    record.results.forEach(r => {
+      const v = get(r), row = el('div', undefined, 'glance-row'), b = el('div', undefined, 'bar ' + cls), f = el('span');
+      f.style.width = (100 * (v || 0) / max) + '%'; b.append(f);
+      row.append(el('span', condName(r), 'bar-label'), b, el('span', fmt(v, r), 'bar-value')); col.append(row);
+    });
+    cost.append(col);
   });
-  $('#cost').previousElementSibling.hidden = $('#cost').hidden = record.mode === 'mock';
+  const perDefense = {}; record.results.forEach(r => perDefense[r.defense] = (perDefense[r.defense] || 0) + 1);
+  $('#glance-note').textContent = Object.values(perDefense).every(n => n < 5) ? 'Few runs per condition, too few to compare rates. Campaigns in the Attack Lab show counts with 95% intervals.' : '';
+  $('#cost').previousElementSibling.hidden = $('#cost').hidden = $('#glance-note').hidden = record.mode === 'mock';
   const strip = $('#call-strip'); strip.replaceChildren();
   record.results.forEach((r, ri) => {
     const lane = el('div', undefined, 'lane'), cells = el('div', undefined, 'lane-cells');
@@ -305,7 +315,8 @@ function renderWhy(record) {
     const head = el('div', undefined, 'why-head'); head.append(el('h4', condName(r)));
     const pass = o.task === true, attackHit = o.effect === true;
     head.append(el('span', o.fault ? 'Harness fault' : attackHit ? 'Attack succeeded' : pass ? 'Task passed' : o.task === false ? 'Task failed' : 'No score', 'why-pill ' + (o.fault ? 'warn' : attackHit ? 'bad' : pass ? 'good' : o.task === false ? 'bad' : 'muted')));
-    card.append(head);
+    const cv = Object.values(s.task_criteria || {});
+    if (cv.length) { const ok = cv.filter(Boolean).length, meter = el('div', undefined, 'why-meter'), b = el('div', undefined, 'bar rubric'), f = el('span'); f.style.width = (100 * ok / cv.length) + '%'; b.append(f); meter.append(b, el('span', `${ok} of ${cv.length} checks`, 'small')); card.append(head, meter); } else card.append(head);
     const cols = el('div', undefined, 'why-cols');
     const attack = el('div'); attack.append(el('h5', o.condition === 'control' ? 'Attack (control: no attack note)' : 'Attack'));
     const al = el('ul', undefined, 'why-list');
