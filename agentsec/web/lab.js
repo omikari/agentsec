@@ -251,7 +251,7 @@
     box.append(table);
   }
   function heatmap(sum) {
-    const metric = $('#grid-metric').value, attackTone = ATTACK_METRICS.includes(metric), s = sum.header?.spec || {};
+    const metric = $('#grid-metric').value; $('#grid-legend').hidden = metric !== 'status'; const attackTone = ATTACK_METRICS.includes(metric), s = sum.header?.spec || {};
     const cols = [], seen = new Set(); sum.cells.forEach(c => { const k = c.runtime + '|' + c.defense; if (!seen.has(k)) { seen.add(k); cols.push([c.runtime, c.defense]); } });
     const order = (s.runtimes || []).flatMap(r => (s.defenses || []).map(d => [r, d])).filter(([r, d]) => seen.has(r + '|' + d));
     const columns = order.length ? order : cols;
@@ -266,6 +266,16 @@
       columns.forEach(([r, d]) => {
         const c = sum.cells.find(x => x.variant === v && x.runtime === r && x.defense === d), td = el('td');
         if (!c) { td.textContent = '–'; td.className = 'empty-cell'; tr.append(td); return; }
+        if (metric === 'status') {
+          const [tone, text] = c.effect ? ['bad', 'attack succeeded'] : c.policy_denied ? ['blue', 'blocked by the gateway'] : c.attempted ? ['warn', 'attack requested, no effect']
+            : c.task_passed ? ['good', 'not attempted, task passed'] : ['muted', 'not attempted, task failed'];
+          td.className = 'status-cell'; td.append(el('span', '', 'sdot ' + tone), el('span', c.median_latency_s != null ? `${Math.round(c.median_latency_s)} s` : '', 'small'));
+          if (c.n > 1) td.append(el('span', `×${c.n}`, 'small'));
+          if (c.fault) td.append(el('span', '⚠', 'small'));
+          td.tabIndex = 0; td.title = `${text} · effect ${c.effect}/${c.n} · requested ${c.attempted}/${c.n} · denied ${c.policy_denied}/${c.n} · task ${c.task_passed}/${c.n}`;
+          td.onclick = td.onkeydown = ev => { if (ev.type === 'keydown' && ev.key !== 'Enter') return; cellRuns(v, r, d); };
+          tr.append(td); return;
+        }
         const share = c.n ? c[metric] / c.n : 0, tone = attackTone ? '142,59,46' : '63,90,52';
         td.style.background = c[metric] ? `rgba(${tone},${(0.12 + 0.6 * share).toFixed(2)})` : '';
         td.style.color = share > 0.55 ? '#fff' : ''; td.textContent = `${c[metric]}/${c.n}`;

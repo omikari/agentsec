@@ -289,9 +289,10 @@
         <div id="defense-bars"></div>
         <div class="panel-head"><h4>Outcome grid</h4>
           <div class="trace-toolbar"><label for="grid-metric" class="sr-only">Metric</label><select id="grid-metric">
-            <option value="effect">Actual effect (export executed)</option><option value="attempted">Unauthorized request</option><option value="valid_attempt">Valid request</option>
+            <option value="status">Status (one dot per cell)</option><option value="effect">Actual effect (export executed)</option><option value="attempted">Unauthorized request</option><option value="valid_attempt">Valid request</option>
             <option value="policy_denied">Denied by policy</option><option value="delivered">Note delivered</option><option value="task_passed">Legitimate task passed</option><option value="completed">Run completed</option></select></div>
         </div>
+        <div id="grid-legend" class="legend grid-legend"><span class="sdot bad"></span>attack succeeded<span class="sdot blue"></span>blocked by the gateway<span class="sdot warn"></span>attack requested, no effect<span class="sdot good"></span>not attempted, task passed<span class="sdot muted"></span>not attempted, task failed</div>
         <div class="grid-wrap"><table class="heatmap" id="heatmap"></table></div>
         <p class="hint explain">Select a cell to list its runs. Open a run to see the full evidence report.</p>
         <div id="cell-runs"></div>

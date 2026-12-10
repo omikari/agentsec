@@ -552,3 +552,11 @@ input[type=checkbox]{accent-color:var(--accent)}
 .why-meter{display:flex;align-items:center;gap:10px;margin:-2px 0 10px}
 .why-meter .bar{flex:1;max-width:260px}
 .why-meter .small{color:var(--muted);font-size:12px}
+
+/* Campaign outcome grid: status dots */
+.sdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--mute-bg);border:1px dashed #cdcad4;margin-right:-6px}
+.sdot.bad{background:var(--bad);border:0}.sdot.blue{background:#5b6fa8;border:0}.sdot.warn{background:var(--warn);border:0}.sdot.good{background:var(--good);border:0}.sdot.muted{background:var(--mute);border:0}
+.grid-legend{margin:4px 2px 8px}
+.heatmap td.status-cell{background:#f6f5f8}
+.heatmap td.status-cell .sdot{margin:0 6px 0 0;vertical-align:-1px}
+.heatmap td.status-cell .small{color:var(--muted);font-size:11.5px;margin-left:4px}
