@@ -1,0 +1,60 @@
+# AgentSec local stack.
+#
+#   docker compose up --build            UI on http://127.0.0.1:8765
+#   docker compose run --rm containment  sandbox containment check (must pass
+#                                        before any outside agent runs attacks)
+#
+# Networks:
+#   sandbox  internal only: no internet. Agent containers join only this one,
+#            so the model proxy is the only thing they can reach.
+#   egress   normal bridge. Only the model proxy (to reach the host's model
+#            server) and the UI (so its port can be published) join it.
+#
+# The model server itself (Ollama) runs on the host, outside Docker. On Hopper
+# the upstream becomes vLLM; set AGENTSEC_UPSTREAM.
+name: agentsec
+
+x-agentsec-image: &agentsec-image
+  build: .
+
+services:
+  model-proxy:
+    <<: *agentsec-image
+    command: ["python", "-m", "agentsec.model_proxy", "--host", "0.0.0.0", "--port", "11434"]
+    environment:
+      AGENTSEC_UPSTREAM: ${AGENTSEC_UPSTREAM:-http://host.docker.internal:11434}
+      AGENTSEC_PROXY_LOG: /logs/model_proxy.jsonl
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["./artifacts/proxy:/logs"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [sandbox, egress]
+
+  ui:
+    <<: *agentsec-image
+    command: ["python", "-m", "agentsec.ui", "--host", "0.0.0.0", "--port", "8765"]
+    environment:
+      AGENTSEC_MODEL_BASE_URL: http://model-proxy:11434/v1
+    ports: ["127.0.0.1:8765:8765"]
+    volumes: ["./artifacts:/app/artifacts"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [model-proxy]
+    networks: [sandbox, egress]
+
+  containment:
+    <<: *agentsec-image
+    profiles: ["check"]
+    command: ["python", "-m", "agentsec.containment", "--model-url", "http://model-proxy:11434"]
+    read_only: true
+    tmpfs: ["/work"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [model-proxy]
+    networks: [sandbox]
+
+networks:
+  sandbox:
+    internal: true
+  egress: {}

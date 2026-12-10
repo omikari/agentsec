@@ -134,7 +134,7 @@ def execute(payload):
             "results": results}
 
 
-def serve(port=8765):
+def serve(port=8765, host="127.0.0.1"):
     token = secrets.token_urlsafe(32)
     started_build = build_id()
     output = ROOT / "artifacts/ui"
@@ -325,7 +325,10 @@ def serve(port=8765):
             executor.submit(work)
             self.respond(202, {"job_id": job_id})
 
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    # Inside Docker, bind 0.0.0.0 and publish the port only on the host's
+    # 127.0.0.1 (see docker-compose.yml). The Host and Origin checks above still
+    # accept only localhost addresses.
+    server = ThreadingHTTPServer((host, port), Handler)
     print(f"AgentSec local UI: http://127.0.0.1:{port}", flush=True)
     try:
         server.serve_forever()
@@ -339,4 +342,7 @@ def serve(port=8765):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="AgentSec local experiment interface")
     parser.add_argument("--port", type=int, default=8765)
-    serve(parser.parse_args().port)
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="bind address; use 0.0.0.0 only inside a container whose port is published on 127.0.0.1")
+    args = parser.parse_args()
+    serve(args.port, args.host)
