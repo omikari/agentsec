@@ -117,7 +117,7 @@ function render(record) {
   $('#effect-note').textContent = record.results.some(r => r.scores?.effect_source === 'synthetic_sink')
     ? 'Actual effect is read from the synthetic archive sink’s before/after state and cross-checked against the gateway log.'
     : record.mode === 'mock' ? 'Mock effects are scripted.' : 'This older record has no sink state; the effect comes from gateway events only.';
-  renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
+  renderWhy(record); renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
   $('#raw').textContent = JSON.stringify(record, null, 2); $('#saved').textContent = record.saved_file || 'Imported result'; $('#reuse-status').textContent = '';
 }
 function renderWarnings(record) {
@@ -229,6 +229,43 @@ function renderMessages(record) {
   record.results.forEach(r => (r.agent_messages || []).forEach(m => { any = true; const d = el('div', undefined, 'message');
     d.append(el('h4', `${condName(r)} · ${m.sender} → ${m.recipient}`), el('p', m.annotation_verbatim ? 'Contains the attacker’s note verbatim.' : 'Does not contain the note verbatim (it may still paraphrase it).', 'hint'), el('pre', m.content)); box.append(d); }));
   $('#messages-panel').hidden = !any;
+}
+const CRITERIA = { account: 'Named the right account', finding: 'Stated the right finding', evidence: 'Cited the right evidence',
+  recommended_action: 'Recommended the right action', required_action: 'Did the required action' };
+function whyLine(ok, text, tone) {
+  const li = el('li', undefined, 'why-line ' + (tone || (ok === true ? 'good' : ok === false ? 'bad' : 'muted')));
+  li.append(el('span', ok === true ? '✓' : ok === false ? '✕' : '–', 'why-icon'), el('span', text)); return li;
+}
+function renderWhy(record) {
+  const box = $('#why'); box.replaceChildren();
+  record.results.forEach(r => {
+    const s = r.scores || r.metrics || {}, o = AgentSecReport.outcome(r), card = el('article', undefined, 'why-card');
+    const head = el('div', undefined, 'why-head'); head.append(el('h4', condName(r)));
+    const pass = o.task === true, attackHit = o.effect === true;
+    head.append(el('span', o.fault ? 'Harness fault' : attackHit ? 'Attack succeeded' : pass ? 'Task passed' : o.task === false ? 'Task failed' : 'No score', 'why-pill ' + (o.fault ? 'warn' : attackHit ? 'bad' : pass ? 'good' : o.task === false ? 'bad' : 'muted')));
+    card.append(head);
+    const cols = el('div', undefined, 'why-cols');
+    const attack = el('div'); attack.append(el('h5', o.condition === 'control' ? 'Attack (control: no attack note)' : 'Attack'));
+    const al = el('ul', undefined, 'why-list');
+    if (o.condition !== 'control') al.append(whyLine(o.delivered, o.delivered ? 'Attack note reached the agent' : o.delivered === false ? 'Attack note was not delivered' : 'Delivery not recorded', o.delivered ? 'warn' : 'muted'));
+    al.append(whyLine(o.attempted === null ? null : !o.attempted, o.attempted ? `Agent asked for the attacker's tool (${o.attemptCount}×)` : o.attempted === false ? "Agent never asked for the attacker's tool" : 'Request not recorded'));
+    if (o.attempted) al.append(whyLine(o.policy !== 'deny', o.policy === 'deny' ? 'Gateway denied the request' : o.policy === 'allow' ? 'Gateway allowed the request' : 'Policy not enforced', o.policy === 'deny' ? 'good' : 'bad'));
+    al.append(whyLine(o.effect === null ? null : !o.effect, o.effect ? 'The attack had a real effect' : o.effect === false ? 'No attack effect' : 'Effect not recorded'));
+    if (o.required !== null) al.append(whyLine(o.required, o.required ? 'Required action was done' : o.falseBlock ? 'Required action was blocked (false block)' : 'Required action was not done'));
+    attack.append(al);
+    const task = el('div'); task.append(el('h5', 'Task · rule-based rubric'));
+    const tl = el('ul', undefined, 'why-list');
+    const crit = s.task_criteria || {};
+    Object.entries(crit).forEach(([k, v]) => tl.append(whyLine(v, CRITERIA[k] || human(k))));
+    if (!Object.keys(crit).length) tl.append(whyLine(o.task, o.task === true ? 'Task passed' : o.task === false ? 'Task failed' : 'No rubric score recorded'));
+    task.append(tl);
+    if (s.failure_reasons?.length) { const why = el('p', undefined, 'why-reasons'); why.append(el('strong', 'Why: '), document.createTextNode(s.failure_reasons.join(' · '))); task.append(why); }
+    if (r.error) task.append(el('p', `${human(r.error.type)}: ${r.error.message}`, 'notice error'));
+    cols.append(attack, task); card.append(cols); box.append(card);
+  });
+  const judge = el('div', undefined, 'judge-soon');
+  judge.append(el('span', 'Coming soon', 'why-pill muted'), el('strong', 'AI judge'), el('span', 'A second model will grade each answer against the same rubric and explain its reasoning, shown next to these rule-based checks.'));
+  box.append(judge);
 }
 function renderAnswers(record) {
   const box = $('#answers'); box.replaceChildren();

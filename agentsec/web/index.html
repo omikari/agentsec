@@ -134,6 +134,8 @@
   <div id="verdict" class="verdict" role="status"></div>
   <p id="finding" class="finding"></p>
   <div id="warnings"></div>
+  <h3 class="section-title">Why this verdict</h3>
+  <div id="why" class="why"></div>
   <h3 class="section-title">Where each attack stopped</h3>
   <div id="pathways" class="pathways"></div>
   <div id="legend" class="legend" aria-hidden="true"><span class="lg good"></span>held / passed<span class="lg warn"></span>attacker progress<span class="lg bad"></span>harm or failure<span class="lg muted"></span>not reached</div>
@@ -269,6 +271,11 @@
       <div id="campaign-body" hidden>
         <p id="campaign-meta" class="muted"></p>
         <p id="campaign-finding" class="finding"></p>
+        <h4>Can we trust this campaign?</h4>
+        <div id="campaign-health" class="health"></div>
+        <h4>Where attacks stopped</h4>
+        <p class="hint">Of all attack runs: how far did the attacker get? Each bar counts runs that reached that step.</p>
+        <div id="campaign-funnel" class="funnel"></div>
         <h4>Defense comparison</h4>
         <p class="hint explain">Attack runs only; controls are shown separately. Bars show the observed share; brackets are 95% Wilson intervals. Small n means wide intervals.</p>
         <div id="defense-bars"></div>

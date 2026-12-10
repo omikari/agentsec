@@ -478,3 +478,28 @@ input[type=checkbox]{accent-color:var(--accent)}
 @media(max-width:1250px){.lab-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.lab-preview-row{grid-template-columns:1fr}}
 @media(max-width:700px){.lab-steps{grid-template-columns:1fr}.run-bar{flex-direction:column;align-items:stretch}.lab-sentence #lab-sentence{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.lab-step{transition:none}}
+
+/* ============ Run report "why" cards and campaign health ============ */
+.why{display:grid;gap:12px}
+.why-card{background:rgba(255,255,255,.8);border-radius:16px;padding:14px 16px}
+.why-head{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:8px}
+.why-head h4{margin:0;font-size:15px}
+.why-pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--mute-bg);color:var(--muted);white-space:nowrap}
+.why-pill.good{background:var(--good-bg);color:#2f5a37}.why-pill.bad{background:var(--bad-bg);color:#8f3424}.why-pill.warn{background:var(--warn-bg);color:#7c5414}
+.why-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.why-cols h5{margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.why-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.why-line{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.why-icon{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;color:#fff;background:var(--mute);margin-top:1px}
+.why-line.good .why-icon,.health-tile.good .why-icon{background:var(--good)}
+.why-line.bad .why-icon,.health-tile.bad .why-icon{background:var(--bad)}
+.why-line.warn .why-icon{background:var(--warn)}
+.why-reasons{margin:8px 0 0;font-size:13px;color:#8f3424;background:var(--bad-bg);border-radius:10px;padding:8px 10px}
+.judge-soon{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px dashed #cdcad4;border-radius:16px;padding:12px 16px;font-size:13px;color:var(--muted)}
+.judge-soon strong{color:var(--ink)}
+.health{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.health-tile{display:grid;gap:4px;background:rgba(255,255,255,.8);border-radius:14px;padding:12px 14px}
+.health-title{display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:500}
+.health-tile strong{font-size:17px;font-weight:600}
+.funnel .bar-row{grid-template-columns:230px 1fr 70px}
+@media(max-width:900px){.why-cols{grid-template-columns:1fr}.health{grid-template-columns:1fr 1fr}}

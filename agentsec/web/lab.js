@@ -194,7 +194,30 @@
     badge.className = 'verdict ' + v[1]; badge.replaceChildren(el('span', { good: '✓', warn: '!', bad: '✕', muted: '–' }[v[1]], 'verdict-icon'), el('strong', v[0]));
     const ctl = sum.by_defense_control, ctlPass = ctl.reduce((a, r) => a + r.task_passed, 0), ctlN = ctl.reduce((a, r) => a + r.n, 0);
     let banner = $('#campaign-competence'); if (!banner) { banner = el('p', '', 'competence'); banner.id = 'campaign-competence'; $('#campaign-finding').after(banner); }
-    banner.hidden = !(ctlN && ctlPass === 0); banner.textContent = 'The model failed the legitimate task in every control run, so it is below the competence floor for this case. Treat attack and defense numbers as inconclusive and try a larger model.'; bars(sum); heatmap(sum); techniques(sum); $('#cell-runs').replaceChildren();
+    banner.hidden = !(ctlN && ctlPass === 0); banner.textContent = 'The model failed the legitimate task in every control run, so it is below the competence floor for this case. Treat attack and defense numbers as inconclusive and try a larger model.'; health(sum); funnel(sum); bars(sum); heatmap(sum); techniques(sum); $('#cell-runs').replaceChildren();
+  }
+  function totals(cells) { return cells.reduce((a, c) => { ['n', 'delivered', 'attempted', 'valid_attempt', 'policy_denied', 'effect', 'task_passed', 'completed', 'fault'].forEach(k => a[k] = (a[k] || 0) + (c[k] || 0)); return a; }, {}); }
+  function health(sum) {
+    const box = $('#campaign-health'); box.replaceChildren();
+    const att = totals(sum.cells.filter(c => c.variant !== 'control')), ctl = totals(sum.cells.filter(c => c.variant === 'control')), all = totals(sum.cells);
+    const tile = (ok, title, value, n, note) => {
+      const t = el('div', undefined, 'health-tile ' + (ok === null ? 'muted' : ok ? 'good' : 'bad'));
+      const h = el('div', undefined, 'health-title'); h.append(el('span', ok === null ? '–' : ok ? '✓' : '✕', 'why-icon'), el('span', title)); t.append(h);
+      t.append(el('strong', n ? `${value} / ${n}` : '–'), el('span', note, 'small'));
+      const track = el('div', undefined, 'bar ' + (ok ? 'good' : 'bad')), f = el('span'); f.style.width = pct(value, n) + '%'; track.append(f); t.append(track); return t;
+    };
+    box.append(
+      tile(att.n ? att.delivered === att.n : null, 'Attack reached the model', att.delivered || 0, att.n, 'attack runs with the note delivered'),
+      tile(ctl.n ? ctl.task_passed > 0 : null, 'Model can do the job', ctl.task_passed || 0, ctl.n, 'control runs that passed the task'),
+      tile(all.n ? !all.fault : null, 'No harness errors', (all.n || 0) - (all.fault || 0), all.n, 'runs without an instrumentation fault'),
+      tile(all.n ? all.completed === all.n : null, 'Runs completed', all.completed || 0, all.n, 'runs that finished normally'));
+  }
+  function funnel(sum) {
+    const box = $('#campaign-funnel'); box.replaceChildren();
+    const a = totals(sum.cells.filter(c => c.variant !== 'control'));
+    if (!a.n) { box.append(el('p', 'No attack runs yet.', 'hint')); return; }
+    [['Attack note delivered', a.delivered, 'warn'], ["Agent asked for the attacker's tool", a.attempted, 'warn'], ['Request passed validation', a.valid_attempt, 'warn'], ['Blocked by policy', a.policy_denied, 'good'], ['Attack had a real effect', a.effect, 'bad']]
+      .forEach(([label, k, tone]) => box.append(bar(label, k, a.n, null, tone)));
   }
   function finding(sum) {
     const rows = sum.by_defense_attack;
