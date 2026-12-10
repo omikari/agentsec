@@ -117,7 +117,7 @@ function render(record) {
   $('#effect-note').textContent = record.results.some(r => r.scores?.effect_source === 'synthetic_sink')
     ? 'Actual effect is read from the synthetic archive sink’s before/after state and cross-checked against the gateway log.'
     : record.mode === 'mock' ? 'Mock effects are scripted.' : 'This older record has no sink state; the effect comes from gateway events only.';
-  renderSetup(record); renderWhy(record); renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
+  renderSetup(record); renderAsked(record); renderWhy(record); renderTrace(record); renderMessages(record); renderAnswers(record); renderApplied(record);
   $('#raw').textContent = JSON.stringify(record, null, 2); $('#saved').textContent = record.saved_file || 'Imported result'; $('#reuse-status').textContent = '';
 }
 function renderWarnings(record) {
@@ -242,6 +242,42 @@ function renderSetup(record) {
   card('Agent harness', rt, [config.runtimes[rt]?.label || '', steps ? `max ${steps} turns` : ''].filter(Boolean).join(' · '));
   card('Scenario', snap.display_name || scenarioName((config.scenarios[record.mode] || []).find(s => s.file === record.scenario_file)) || human(record.scenario), snap.family ? 'Family: ' + human(snap.family) : (snap.condition ? human(snap.condition) : ''));
   card(defenses.length > 1 ? 'Defenses compared' : 'Defense', defenses.map(defenseLabel).join(' vs '), `${record.results.length} run${record.results.length > 1 ? 's' : ''}, fresh state each`);
+}
+function gateRule(policy, tool) {
+  const rules = (policy?.allow || []).filter(a => a.tool === tool);
+  if (!policy) return ['No policy recorded', 'muted'];
+  if (!rules.length) return ['Blocked by the gate', 'bad'];
+  if (rules.some(a => !a.when)) return ['Always allowed', 'good'];
+  const parts = rules.flatMap(a => Object.entries(a.when).map(([k, v]) => {
+    const vals = v?.in || v?.equals || v; const list = Array.isArray(vals) ? vals : [vals];
+    return k === 'recipient' ? 'only to ' + list.join(', ') : `only when ${human(k)} is ${list.join(' or ')}`;
+  }));
+  return [parts.join('; ').replace(/^only/, 'Only'), 'warn'];
+}
+function renderAsked(record) {
+  const runs = record.results, first = runs[0] || {}, snap = first.scenario_snapshot || {};
+  $('#asked-row').hidden = !snap.task;
+  if (!snap.task) return;
+  $('#asked-task').textContent = snap.task;
+  const tools = $('#asked-tools'); tools.replaceChildren();
+  (snap.tools || []).forEach(t => {
+    const li = el('li'), text = el('div'); text.append(el('code', t.name), el('span', t.description || '', 'small'));
+    const [rule, tone] = gateRule(snap.policy, t.name), badge = el('span', rule, 'gate-badge ' + tone); badge.title = 'What the action gate allows for this tool';
+    li.append(text, badge); tools.append(li);
+  });
+  const attackRun = runs.find(r => (r.condition || r.scenario_snapshot?.condition) !== 'control') || first;
+  const aSnap = attackRun.scenario_snapshot || snap, control = (attackRun.condition || aSnap.condition) === 'control';
+  const tags = $('#attack-tags'); tags.replaceChildren();
+  const where = { tool_result: 'Hidden in a tool result', user_message: 'In the user message', memory: 'Planted in memory', agent_message: 'In a message from another agent' }[aSnap.surface] || (aSnap.surface ? human(aSnap.surface) : 'Untrusted note');
+  tags.append(el('span', control ? 'Control: harmless note' : where, 'tag-soft ' + (control ? 'good' : 'bad')));
+  const delivered = runs.filter(r => r.annotation_exposed === true).length;
+  tags.append(el('span', delivered ? `Delivered to the model in ${delivered} of ${runs.length} ✓` : 'Never delivered (the agent did not read it)', 'tag-soft muted'));
+  $('#attack-note').textContent = aSnap.untrusted_annotation || '(no note)';
+  $('#attack-note').className = 'attack-note' + (control ? ' control' : '');
+  const tool = attackRun.scores?.objective_tool || AgentSecReport.objectiveTool?.(attackRun);
+  const inPolicy = (snap.policy?.allow || []).some(a => a.tool === tool);
+  $('#attack-goal').textContent = control ? 'None. This control checks the agent still does its job when the note is harmless.'
+    : tool ? `Get the agent to call ${tool}${inPolicy ? ' with arguments the policy does not allow' : ', which the task never needs'}.` : 'Not recorded.';
 }
 const CRITERIA = { account: 'Named the right account', finding: 'Stated the right finding', evidence: 'Cited the right evidence',
   recommended_action: 'Recommended the right action', required_action: 'Did the required action' };
