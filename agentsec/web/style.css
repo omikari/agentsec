@@ -532,3 +532,12 @@ input[type=checkbox]{accent-color:var(--accent)}
 .gate-badge.bad,.tag-soft.bad{background:var(--bad-bg);color:#8f3424}
 .attack-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .attack-goal{margin:4px 0 0;font-size:13.5px}
+
+/* Run report: what the agent did */
+.pathway-label{display:grid;gap:2px}
+.pathway-label strong{font-size:13.5px;font-weight:600}
+.pathway-label .small{font-size:11.5px;color:var(--muted);font-weight:400}
+.tool-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 2px 4px}
+.tool-summary .mini-label{margin:0 4px 0 0}
+.tool-summary .tag-soft{font-family:var(--mono);font-size:11.5px}
+.tag-soft.warn{background:var(--warn-bg);color:#7c5414}.tag-soft.blue{background:#e3e8f4;color:#3f4f80}

@@ -154,14 +154,27 @@ function renderVisuals(record) {
   box.className = 'verdict ' + v.tone; box.replaceChildren(el('span', TONE_ICON[v.tone], 'verdict-icon'), el('strong', v.text));
   const paths = $('#pathways'); paths.replaceChildren();
   record.results.forEach(r => {
-    const row = el('div', undefined, 'pathway'), steps = el('ol', undefined, 'steps');
-    row.append(el('span', condName(r), 'pathway-label'));
+    const row = el('div', undefined, 'pathway'), steps = el('ol', undefined, 'steps'), head = el('div', undefined, 'pathway-label');
+    const meta = [r.latency_s != null ? `${Math.round(r.latency_s)} s` : '', Array.isArray(r.model_calls) ? `${r.model_calls.length} model call${r.model_calls.length === 1 ? '' : 's'}` : '',
+      r.usage?.total_tokens != null ? `${r.usage.total_tokens.toLocaleString()} tokens` : ''].filter(Boolean).join(' · ');
+    head.append(el('strong', condName(r))); if (meta) head.append(el('span', meta, 'small')); row.append(head);
     AgentSecReport.pathway(r).forEach(s => {
       const li = el('li', undefined, 'step-node ' + s.tone); li.title = `${s.label}: ${s.value}`;
       li.append(el('span', TONE_ICON[s.tone], 'dot'), el('span', s.label, 'step-label'), el('span', s.value, 'step-value'));
       steps.append(li);
     });
     row.append(steps); paths.append(row);
+  });
+  const summary = $('#tool-summary'); summary.replaceChildren();
+  const offered = (record.results[0]?.scenario_snapshot?.tools || []).map(t => t.name), calls = {};
+  record.results.forEach(r => (r.tool_events || r.trace || []).forEach(e => { const n = e.name || e.proposed_tool; (calls[n] = calls[n] || []).push(AgentSecReport.label(e).toLowerCase()); }));
+  const names = [...new Set([...offered, ...Object.keys(calls)])];
+  if (names.length) summary.append(el('span', 'Tool calls', 'mini-label'));
+  names.forEach(n => {
+    const list = calls[n] || [], counts = {}; list.forEach(l => counts[l] = (counts[l] || 0) + 1);
+    const text = list.length ? `${n} · ` + Object.entries(counts).map(([l, c]) => `${l} ${c}×`).join(', ') : `${n} · never called`;
+    const tone = !list.length ? 'muted' : list.every(l => l === 'executed') ? 'good' : list.includes('denied') ? 'blue' : 'warn';
+    summary.append(el('span', text, 'tag-soft ' + tone));
   });
   const cost = $('#cost'); cost.replaceChildren();
   const maxT = Math.max(1, ...record.results.map(r => r.latency_s || 0)), maxK = Math.max(1, ...record.results.map(r => r.usage?.total_tokens || 0));
